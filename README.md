@@ -15,6 +15,7 @@ Local WordPress site with a React and TypeScript frontend bundled into a custom 
 4. In WordPress Admin, activate **Van Regen Content** under Plugins, then activate the **Van Regen** theme under Appearance > Themes. The plugin seeds the ten page routes and four editable service entries on activation.
 5. Set **Settings > Permalinks** to **Post name** and save once so nested service routes resolve.
 6. Configure **Settings > Van Regen SMTP** with an email app password, enable SMTP, and use **Send test email** to verify delivery. Contact and quote inquiries are stored in **WordPress Admin > Website Inquiries** even when email delivery is unavailable.
+7. Open an inquiry to send a reply from WordPress. Sent replies are saved on the inquiry; any response from the customer arrives in the sender's email inbox.
 
 ## Frontend Build
 

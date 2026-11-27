@@ -1,4 +1,7 @@
-import { Fragment, useEffect, useState, type FormEvent } from 'react';
+import { Fragment, useEffect, useRef, useState, type FormEvent } from 'react';
+import ServiceHeroGraphic from './ServiceHeroGraphic';
+import HomeHeroGraphic from './HomeHeroGraphic';
+import defaultLogo from '../assets/images/van-regen-logo.png';
 import {
   ArrowRight,
   ArrowUpRight,
@@ -6,6 +9,8 @@ import {
   Check,
   CircuitBoard,
   ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   ClipboardCheck,
   Cpu,
   Database,
@@ -17,7 +22,6 @@ import {
   Laptop,
   Mail,
   MapPin,
-  Menu,
   Phone,
   Printer,
   PackageCheck,
@@ -113,6 +117,8 @@ const pageLabels: Record<string, string> = {
   'industrial-demolition-dismantling': 'Industrial Dismantling',
   'port-crane-dismantling': 'Port Cranes',
   sustainability: 'Sustainability',
+  'social-impact': 'Social Impact',
+  'rare-earth-minerals': 'Rare Earth Minerals',
   projects: 'Projects',
   contact: 'Contact',
   'contact-quote': 'Request a Quote',
@@ -123,43 +129,49 @@ const serviceFallbacks: ServiceDirectoryItem[] = [
   { title: 'Secure Data Destruction & IT Asset Sanitisation', excerpt: 'Structured data erasure, degaussing, physical destruction, secure handling and documentation for data-bearing equipment.', icon: ShieldCheck, image: '', slug: 'data-destruction', link: '' },
   { title: 'IT Asset Disposition & Buyback Solutions', excerpt: 'Secure assessment, collection, data sanitization, refurbishment, resale and responsible recycling for retired IT assets.', icon: Cpu, image: '', slug: 'itad-asset-buyback', link: '' },
   { title: 'Extended Producer Responsibility (EPR) Documentation', excerpt: 'Simplifying EPR compliance through organized registration support, records, certificates, reporting and audit preparation.', icon: FileCheck2, image: '', slug: 'epr-documentation', link: '' },
+  { title: 'Rare Earth Minerals', excerpt: 'Responsible sourcing, recovery, assessment and recycling support for rare earth-bearing materials and end-of-life equipment.', icon: Database, image: '', slug: 'rare-earth-minerals', link: '' },
 ];
 const serviceIcons: Record<string, LucideIcon> = {
   'e-waste-recycling': Recycle,
   'data-destruction': ShieldCheck,
   'itad-asset-buyback': Cpu,
   'epr-documentation': FileCheck2,
+  'rare-earth-minerals': Database,
 };
 const serviceArtLabels: Record<string, string> = {
   'e-waste-recycling': 'MATERIAL RECOVERY',
   'data-destruction': 'SECURE SANITISATION',
   'itad-asset-buyback': 'ASSET LIFECYCLE',
   'epr-documentation': 'COMPLIANCE RECORDS',
+  'rare-earth-minerals': 'CRITICAL MATERIALS',
 };
 const serviceShortNames: Record<string, string> = {
   'e-waste-recycling': 'E-Waste',
   'data-destruction': 'Data Destruction',
   'itad-asset-buyback': 'ITAD & Buyback',
   'epr-documentation': 'EPR Documentation',
+  'rare-earth-minerals': 'Rare Earth Minerals',
 };
 const serviceQuoteOrder = [
   'e-waste-recycling',
   'itad-asset-buyback',
   'data-destruction',
   'epr-documentation',
+  'rare-earth-minerals',
 ];
 
 const api = window.vanRegenConfig;
 const knownPageSlugs = new Set([
   'home', 'about', 'about-us', 'services', 'e-waste-recycling', 'battery-recycling',
   'industrial-dismantling', 'industrial-demolition-dismantling', 'port-crane-dismantling',
-  'sustainability', 'projects', 'contact', 'contact-quote',
+  'sustainability', 'social-impact', 'rare-earth-minerals', 'projects', 'contact', 'contact-quote',
 ]);
 const servicePageSlugs: Record<string, string> = {
   'e-waste-recycling': 'e-waste-recycling',
   'battery-recycling': 'battery-recycling',
   'industrial-demolition-dismantling': 'industrial-demolition-dismantling',
   'port-crane-dismantling': 'port-crane-dismantling',
+  'rare-earth-minerals': 'rare-earth-minerals',
 };
 
 type ServiceFlow = {
@@ -227,6 +239,7 @@ const serviceFlowNames: Record<string, string> = {
   'data-destruction': 'Secure Data Destruction & IT Asset Sanitisation',
   'itad-asset-buyback': 'IT Asset Disposition & Buyback Solutions',
   'epr-documentation': 'Extended Producer Responsibility (EPR) Documentation',
+  'rare-earth-minerals': 'Rare Earth Minerals',
 };
 
 const ewasteTypes: Array<{ title: string; description: string; icon: LucideIcon }> = [
@@ -795,6 +808,128 @@ function ProjectCard({ project }: { project: WordPressItem }) {
   );
 }
 
+function PhotoCarousel({ title, photos }: { title: string; photos: string[] }) {
+  const [index, setIndex] = useState(0);
+  const touchStart = useRef<{ x: number; y: number } | null>(null);
+  const activeIndex = Math.min(index, photos.length - 1);
+  const move = (offset: number) => setIndex((current) => (Math.min(current, photos.length - 1) + offset + photos.length) % photos.length);
+
+  return <div
+    className="photo-carousel"
+    role="region"
+    aria-roledescription="carousel"
+    aria-label={`${title} photos`}
+    tabIndex={0}
+    onKeyDown={(event) => {
+      if (photos.length < 2) return;
+      if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+        event.preventDefault();
+        move(event.key === 'ArrowLeft' ? -1 : 1);
+      }
+    }}
+  >
+    <div
+      className="photo-carousel-viewport"
+      onTouchStart={(event) => {
+        const touch = event.touches[0];
+        touchStart.current = { x: touch.clientX, y: touch.clientY };
+      }}
+      onTouchEnd={(event) => {
+        const start = touchStart.current;
+        touchStart.current = null;
+        if (!start || photos.length < 2) return;
+        const touch = event.changedTouches[0];
+        const deltaX = touch.clientX - start.x;
+        const deltaY = touch.clientY - start.y;
+        if (Math.abs(deltaX) > 40 && Math.abs(deltaX) > Math.abs(deltaY)) move(deltaX < 0 ? 1 : -1);
+      }}
+      onTouchCancel={() => { touchStart.current = null; }}
+    >
+      <div className="photo-carousel-track" style={{ transform: `translateX(-${activeIndex * 100}%)` }}>
+        {photos.map((url, photoIndex) => <figure
+          className="photo-carousel-slide"
+          key={`${url}-${photoIndex}`}
+          role="group"
+          aria-roledescription="slide"
+          aria-label={`${photoIndex + 1} of ${photos.length}`}
+          aria-hidden={photoIndex !== activeIndex}
+        >
+          <img src={url} alt={`${title} photo ${photoIndex + 1}`} loading={photoIndex === 0 ? 'eager' : 'lazy'} draggable={false} />
+        </figure>)}
+      </div>
+    </div>
+    {photos.length > 1 && <div className="photo-carousel-controls">
+      <button type="button" onClick={() => move(-1)} aria-label="Previous photo"><ChevronLeft size={22} aria-hidden="true" /></button>
+      <span aria-live="polite" aria-atomic="true">{activeIndex + 1} / {photos.length}</span>
+      <button type="button" onClick={() => move(1)} aria-label="Next photo"><ChevronRight size={22} aria-hidden="true" /></button>
+    </div>}
+  </div>;
+}
+
+type MediaItem = { type: 'photo' | 'video'; url: string; alt?: string };
+
+function MediaCarousel({ title, media }: { title: string; media: MediaItem[] }) {
+  const [index, setIndex] = useState(0);
+  const touchStart = useRef<{ x: number; y: number } | null>(null);
+  const activeIndex = Math.min(index, media.length - 1);
+  const move = (offset: number) => setIndex((current) => (Math.min(current, media.length - 1) + offset + media.length) % media.length);
+
+  return <div
+    className="media-carousel"
+    role="region"
+    aria-roledescription="carousel"
+    aria-label={`${title} media`}
+    tabIndex={0}
+    onKeyDown={(event) => {
+      if (media.length < 2) return;
+      if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+        event.preventDefault();
+        move(event.key === 'ArrowLeft' ? -1 : 1);
+      }
+    }}
+  >
+    <div
+      className="media-carousel-viewport"
+      onTouchStart={(event) => {
+        const touch = event.touches[0];
+        touchStart.current = { x: touch.clientX, y: touch.clientY };
+      }}
+      onTouchEnd={(event) => {
+        const start = touchStart.current;
+        touchStart.current = null;
+        if (!start || media.length < 2) return;
+        const touch = event.changedTouches[0];
+        const deltaX = touch.clientX - start.x;
+        const deltaY = touch.clientY - start.y;
+        if (Math.abs(deltaX) > 40 && Math.abs(deltaX) > Math.abs(deltaY)) move(deltaX < 0 ? 1 : -1);
+      }}
+      onTouchCancel={() => { touchStart.current = null; }}
+    >
+      <div className="media-carousel-track" style={{ transform: `translateX(-${activeIndex * 100}%)` }}>
+        {media.map((item, itemIndex) => <div
+          className="media-carousel-slide"
+          key={`${item.url}-${itemIndex}`}
+          role="group"
+          aria-roledescription="slide"
+          aria-label={`${itemIndex + 1} of ${media.length}`}
+          aria-hidden={itemIndex !== activeIndex}
+        >
+          {item.type === 'photo'
+            ? <img src={item.url} alt={item.alt || `${title} photo ${itemIndex + 1}`} loading={itemIndex === 0 ? 'eager' : 'lazy'} draggable={false} />
+            : <video autoPlay muted loop playsInline preload="metadata" draggable={false}>
+                <source src={item.url} type="video/mp4" />
+              </video>}
+        </div>)}
+      </div>
+    </div>
+    {media.length > 1 && <div className="media-carousel-controls">
+      <button type="button" onClick={() => move(-1)} aria-label="Previous media"><ChevronLeft size={22} aria-hidden="true" /></button>
+      <span aria-live="polite" aria-atomic="true">{activeIndex + 1} / {media.length}</span>
+      <button type="button" onClick={() => move(1)} aria-label="Next media"><ChevronRight size={22} aria-hidden="true" /></button>
+    </div>}
+  </div>;
+}
+
 function cleanText(html: string): string {
   const element = document.createElement('div');
   element.innerHTML = html;
@@ -849,6 +984,91 @@ async function getJson<T>(path: string): Promise<T> {
   return response.json() as Promise<T>;
 }
 
+function isMobileNavigation(): boolean {
+  return window.matchMedia('(max-width: 700px)').matches;
+}
+
+function PageScrollbar() {
+  const [metrics, setMetrics] = useState({ top: 0, height: 0, maxScroll: 0, position: 0 });
+  const [visible, setVisible] = useState(false);
+  const [dragging, setDragging] = useState(false);
+  const dragOffset = useRef(0);
+
+  useEffect(() => {
+    const root = document.documentElement;
+    let hideTimer: number | undefined;
+    const updateMetrics = () => {
+      const viewport = window.innerHeight;
+      const contentHeight = root.scrollHeight;
+      const maxScroll = Math.max(0, contentHeight - viewport);
+      const height = maxScroll ? Math.min(viewport, Math.max(40, viewport * viewport / contentHeight)) : 0;
+      const position = Math.min(maxScroll, Math.max(0, window.scrollY));
+      setMetrics({ height, maxScroll, position, top: maxScroll ? (viewport - height) * position / maxScroll : 0 });
+    };
+    const onScroll = () => {
+      updateMetrics();
+      setVisible(true);
+      window.clearTimeout(hideTimer);
+      hideTimer = window.setTimeout(() => setVisible(false), 1200);
+    };
+    const observer = new ResizeObserver(updateMetrics);
+    root.classList.add('has-auto-scrollbar');
+    observer.observe(document.body);
+    updateMetrics();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    window.addEventListener('resize', updateMetrics);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener('scroll', onScroll);
+      window.removeEventListener('resize', updateMetrics);
+      window.clearTimeout(hideTimer);
+      root.classList.remove('has-auto-scrollbar');
+    };
+  }, []);
+
+  const scrollToPointer = (clientY: number) => {
+    const travel = window.innerHeight - metrics.height;
+    if (travel > 0) window.scrollTo({ top: Math.max(0, Math.min(travel, clientY - dragOffset.current)) * metrics.maxScroll / travel, behavior: 'instant' });
+  };
+
+  return <div
+    className={`page-scrollbar${visible || dragging ? ' is-visible' : ''}`}
+    hidden={!metrics.maxScroll}
+    role="scrollbar"
+    aria-label="Page scroll position"
+    aria-controls="vanregen-root"
+    aria-orientation="vertical"
+    aria-valuemin={0}
+    aria-valuemax={100}
+    aria-valuenow={metrics.maxScroll ? Math.round(metrics.position / metrics.maxScroll * 100) : 0}
+    tabIndex={0}
+    style={{ height: metrics.height, transform: `translateY(${metrics.top}px)` }}
+    onPointerDown={(event) => {
+      event.preventDefault();
+      dragOffset.current = event.clientY - metrics.top;
+      event.currentTarget.setPointerCapture(event.pointerId);
+      setDragging(true);
+    }}
+    onPointerMove={(event) => { if (event.currentTarget.hasPointerCapture(event.pointerId)) scrollToPointer(event.clientY); }}
+    onPointerUp={(event) => {
+      if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
+      setDragging(false);
+    }}
+    onPointerCancel={() => setDragging(false)}
+    onLostPointerCapture={() => setDragging(false)}
+    onKeyDown={(event) => {
+      const steps: Record<string, number> = { ArrowDown: 40, ArrowUp: -40, PageDown: window.innerHeight, PageUp: -window.innerHeight };
+      if (event.key === 'Home' || event.key === 'End') {
+        event.preventDefault();
+        window.scrollTo({ top: event.key === 'Home' ? 0 : metrics.maxScroll, behavior: 'instant' });
+      } else if (event.key in steps) {
+        event.preventDefault();
+        window.scrollBy({ top: steps[event.key], behavior: 'instant' });
+      }
+    }}
+  />;
+}
+
 function App() {
   const slug = currentSlug();
   const isHome = api?.isHome ?? (slug === 'home' || slug === '');
@@ -858,7 +1078,10 @@ function App() {
   const isServiceDetail = isServicePost || Boolean(servicePageSlugs[slug]);
   const [menuOpen, setMenuOpen] = useState(false);
   const [servicesMenuOpen, setServicesMenuOpen] = useState(false);
-  const [prefersReducedMotion, setPrefersReducedMotion] = useState(false);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const menuHomeRef = useRef<HTMLAnchorElement>(null);
+  const suppressMenuFocus = useRef(false);
+  const [prefersReducedMotion, setPrefersReducedMotion] = useState(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   const [page, setPage] = useState<WordPressPage | null>(null);
   const [servicePage, setServicePage] = useState<WordPressItem | null>(null);
   const [project, setProject] = useState<WordPressItem | null>(null);
@@ -867,6 +1090,7 @@ function App() {
   const [activeServiceSlug, setActiveServiceSlug] = useState('');
   const [projects, setProjects] = useState<WordPressItem[]>([]);
   const [activeGallery, setActiveGallery] = useState<{ title: string; photos: string[] } | null>(null);
+  const galleryCloseRef = useRef<HTMLButtonElement>(null);
   const [contentError, setContentError] = useState('');
   const [wasteKg, setWasteKg] = useState(15000);
   const [wasteModel, setWasteModel] = useState<'mixed' | 'it' | 'mobile'>('mixed');
@@ -885,6 +1109,30 @@ function App() {
     website: '',
     ...readInquiryPrefill(),
   }));
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || isMobileNavigation()) return;
+      setMenuOpen(false);
+      setServicesMenuOpen(false);
+      suppressMenuFocus.current = true;
+      menuHomeRef.current?.focus();
+      suppressMenuFocus.current = false;
+    };
+    const closeOnOutsideClick = (event: PointerEvent) => {
+      if (!isMobileNavigation() && event.target instanceof Node && !menuRef.current?.contains(event.target)) {
+        setMenuOpen(false);
+        setServicesMenuOpen(false);
+      }
+    };
+    window.addEventListener('keydown', closeOnEscape);
+    document.addEventListener('pointerdown', closeOnOutsideClick);
+    return () => {
+      window.removeEventListener('keydown', closeOnEscape);
+      document.removeEventListener('pointerdown', closeOnOutsideClick);
+    };
+  }, [menuOpen]);
 
   useEffect(() => {
     if (!['contact', 'contact-quote'].includes(slug) || !new URLSearchParams(window.location.search).has('message')) return;
@@ -906,14 +1154,17 @@ function App() {
 
   useEffect(() => {
     if (!activeGallery) return;
+    const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const closeOnEscape = (event: KeyboardEvent) => {
       if (event.key === 'Escape') setActiveGallery(null);
     };
     document.body.classList.add('gallery-modal-open');
     window.addEventListener('keydown', closeOnEscape);
+    galleryCloseRef.current?.focus();
     return () => {
       document.body.classList.remove('gallery-modal-open');
       window.removeEventListener('keydown', closeOnEscape);
+      previousFocus?.focus();
     };
   }, [activeGallery]);
 
@@ -1093,6 +1344,21 @@ function App() {
   const heroVideoUrl = readMetaText(heroMediaMeta, 'vanregen_page_hero_video_url');
   const heroImageUrl = readMetaText(heroMediaMeta, 'vanregen_page_hero_image_url');
   const heroVideoCredit = readMetaText(heroMediaMeta, 'vanregen_page_hero_video_credit');
+  const socialImpactHeroGallery: MediaItem[] = (() => {
+    if (slug !== 'social-impact' || !page?.meta) return [];
+    const gallery = page.meta.vanregen_hero_gallery;
+    if (!Array.isArray(gallery)) return [];
+    const items: MediaItem[] = [];
+    gallery.forEach((item) => {
+      if (typeof item === 'object' && item !== null) {
+        const obj = item as Record<string, unknown>;
+        if ((obj.type === 'photo' || obj.type === 'video') && typeof obj.url === 'string') {
+          items.push({ type: obj.type as 'photo' | 'video', url: obj.url, alt: typeof obj.alt === 'string' ? obj.alt : undefined });
+        }
+      }
+    });
+    return items;
+  })();
   const contactEmails = pageCopy('contact_emails', 'info@vanregen.in\nranjit@vanregen.in').split(/\r?\n/).map((email) => email.trim()).filter(Boolean);
   const contactPhones = pageCopy('contact_phones', '+91 96655 55591\n+91 94231 37475').split(/\r?\n/).map((phone) => phone.trim()).filter(Boolean);
   const contactFormHeading = pageCopy(
@@ -1186,11 +1452,24 @@ function App() {
         { id: 'about', title: 'About', url: pageUrl('about') },
         { id: 'projects', title: 'Projects', url: pageUrl('projects') },
         { id: 'sustainability', title: 'Sustainability', url: pageUrl('sustainability') },
+        { id: 'social-impact', title: 'Social Impact', url: pageUrl('social-impact') },
         { id: 'contact', title: 'Contact', url: pageUrl('contact') },
       ];
-  const headerNavigationItems = navigationItems.filter((item) => !cleanText(item.title).toLowerCase().includes('contact'));
+  const homeLink = document.createElement('a');
+  homeLink.href = pageUrl('home');
+  const isHomeNavigation = (item: NavigationItem) => {
+    if (cleanText(item.title).toLowerCase() === 'home') return true;
+    const link = document.createElement('a');
+    link.href = item.url;
+    return link.origin === homeLink.origin
+      && link.pathname.replace(/\/+$/, '') === homeLink.pathname.replace(/\/+$/, '')
+      && link.search === homeLink.search
+      && link.hash === homeLink.hash;
+  };
+  const headerNavigationItems = navigationItems.filter((item) => !cleanText(item.title).toLowerCase().includes('contact') && !isHomeNavigation(item));
   return (
     <div className="site-shell">
+      <PageScrollbar />
       <div className="topline">
         <span>{siteCopy('companyName', 'VAN REGEN PRIVATE LIMITED')}</span>
         <span className="topline-right">
@@ -1199,46 +1478,41 @@ function App() {
         </span>
       </div>
       <header className={`site-header${headerOverMedia ? ' site-header-over-media' : ''}`}>
-        <a className="brand" href={pageUrl('home')} aria-label="Van Regen home">
-          <span className="brand-mark">{api?.logoUrl ? <img className="brand-logo" src={api.logoUrl} alt="" /> : <Recycle size={25} strokeWidth={2.2} />}</span>
-          <span className="brand-name">{siteCopy('brandName', 'VAN REGEN')}<small>{siteCopy('brandTagline', 'RESPONSIBLE RESOURCE RECOVERY')}</small></span>
-        </a>
-        <button className="menu-toggle" aria-label={menuOpen ? 'Close menu' : 'Open menu'} aria-expanded={menuOpen} onClick={() => setMenuOpen(!menuOpen)}>
-          {menuOpen ? <X size={22} /> : <Menu size={22} />}
-        </button>
-        <nav className={`main-nav${menuOpen ? ' is-open' : ''}`} aria-label="Main navigation">
-          {headerNavigationItems.map((item) => {
-            const children = item.children ?? [];
-            const label = cleanText(item.title);
-            if (label.toLowerCase() === 'services' && children.length > 0) {
-              return <div className={`nav-services${servicesMenuOpen ? ' is-open' : ''}${isServiceDetail ? ' is-current' : ''}`} key={item.id}>
-                <a href={item.url} target={item.target || undefined} aria-current={isServiceDetail ? 'page' : undefined} onClick={() => setMenuOpen(false)}>{label}</a>
-                <button className="services-menu-toggle" type="button" aria-label="Toggle services menu" aria-expanded={servicesMenuOpen} onClick={() => setServicesMenuOpen(!servicesMenuOpen)}><ChevronDown size={14} /></button>
-                <div className="services-dropdown">{children.map((child) => <a key={child.id} href={child.url} target={child.target || undefined} onClick={() => { setServicesMenuOpen(false); setMenuOpen(false); }}>{cleanText(child.title)} <ArrowUpRight size={13} /></a>)}</div>
-              </div>;
-            }
-            return <a key={item.id} href={item.url} target={item.target || undefined} onClick={() => setMenuOpen(false)}>{label}</a>;
-          })}
-        </nav>
+        <div ref={menuRef} className="menu-container" onPointerEnter={(event) => { if (event.pointerType === 'mouse' && !isMobileNavigation()) setMenuOpen(true); }} onPointerLeave={(event) => { if (event.pointerType === 'mouse' && !isMobileNavigation()) { setMenuOpen(false); setServicesMenuOpen(false); } }} onBlur={(event) => { if (!isMobileNavigation() && !event.currentTarget.contains(event.relatedTarget)) { setMenuOpen(false); setServicesMenuOpen(false); } }}>
+          <a ref={menuHomeRef} className="menu-logo-home" href={pageUrl('home')} aria-label="Go to home page" onFocus={() => { if (!suppressMenuFocus.current) setMenuOpen(true); }}>
+            <span className="brand-mark"><img className="brand-logo" src={api?.logoUrl || defaultLogo} alt="" /></span>
+          </a>
+          <button className="menu-toggle" type="button" aria-label={menuOpen ? 'Close menu' : 'Open menu'} aria-expanded={menuOpen} aria-controls="main-navigation" onClick={() => { setMenuOpen(!menuOpen); setServicesMenuOpen(false); }}>
+            <span className="brand-mark"><img className="brand-logo" src={api?.logoUrl || defaultLogo} alt="" /></span>
+          </button>
+          <nav id="main-navigation" className={`main-nav${menuOpen ? ' is-open' : ''}`} aria-label="Main navigation">
+            {headerNavigationItems.map((item) => {
+              const children = (item.children ?? []).filter((child) => !isHomeNavigation(child));
+              const label = cleanText(item.title);
+              if (label.toLowerCase() === 'services' && children.length > 0) {
+                return <div className={`nav-services${servicesMenuOpen ? ' is-open' : ''}${isServiceDetail ? ' is-current' : ''}`} key={item.id}>
+                  <a href={item.url} target={item.target || undefined} aria-current={isServiceDetail ? 'page' : undefined} onClick={() => { if (!isMobileNavigation()) setMenuOpen(false); }}>{label}</a>
+                  <button className="services-menu-toggle" type="button" aria-label="Toggle services menu" aria-expanded={servicesMenuOpen} onClick={() => setServicesMenuOpen(!servicesMenuOpen)}><ChevronDown size={14} /></button>
+                  <div className="services-dropdown">{children.map((child) => <a key={child.id} href={child.url} target={child.target || undefined} onClick={() => { if (!isMobileNavigation()) { setServicesMenuOpen(false); setMenuOpen(false); } }}>{cleanText(child.title)} <ArrowUpRight size={13} /></a>)}</div>
+                </div>;
+              }
+              return <a key={item.id} href={item.url} target={item.target || undefined} onClick={() => { if (!isMobileNavigation()) setMenuOpen(false); }}>{label}</a>;
+            })}
+          </nav>
+        </div>
       </header>
 
       {isHome ? (
         <>
           <main>
-            <section className="hero">
-              <div className="hero-media" aria-hidden="true" style={heroMediaPoster ? { backgroundImage: `url("${heroMediaPoster}")` } : undefined}>
-                {!prefersReducedMotion && heroVideoUrl && <video className="hero-video" autoPlay muted loop playsInline preload="metadata" poster={heroMediaPoster}>
-                  <source src={heroVideoUrl} type="video/mp4" />
-                </video>}
-                <div className="hero-wash" />
-              </div>
+            <section className="hero home-hero">
               <div className="hero-content">
                 <p className="eyebrow light"><span /> {pageCopy('home_hero_eyebrow', 'CIRCULAR THINKING. INDUSTRIAL SCALE.')}</p>
-                <h1>{pageCopy('home_hero_heading', 'VAN REGEN')}<br /><span>{pageCopy('home_hero_tagline', 'Resourceful by nature.')}</span></h1>
+                <h1><span className="home-hero-heading">{pageCopy('home_hero_heading', 'VAN REGEN').split(/(\S+-\S+)/g).map((part, index) => index % 2 ? <span className="home-hero-word" key={index}>{part}</span> : part)}</span><span>{pageCopy('home_hero_tagline', 'Resourceful by nature.')}</span></h1>
                 <p className="hero-copy">{pageCopy('home_hero_summary', 'A thoughtful partner for material recovery, equipment retirement and industrial change.')}</p>
                 <div className="hero-actions"><a className="button button-lime" href={pageUrl('services')}>{pageCopy('home_primary_link', 'Explore our services')} <ArrowRight size={17} /></a></div>
+                <HomeHeroGraphic reducedMotion={prefersReducedMotion} />
               </div>
-              {heroVideoCredit && <p className="hero-video-credit">{heroVideoCredit}</p>}
               <a className="hero-side-link" href={pageUrl('sustainability')}>MATERIALS IN CIRCULATION <ArrowUpRight size={13} /></a>
             </section>
 
@@ -1254,12 +1528,14 @@ function App() {
       ) : (
         <main className="inner-page">
           {slug === 'projects' ? null : usesMediaHero
-            ? <section className={`hero service-hero${slug === 'services' ? ' service-directory-hero' : ''}`}>
-                <div className="hero-media" aria-hidden="true" style={heroMediaPoster ? { backgroundImage: `url("${heroMediaPoster}")` } : undefined}>
-                  {!prefersReducedMotion && heroVideoUrl && <video className="hero-video" autoPlay muted loop playsInline preload="metadata" poster={heroMediaPoster}>
-                    <source src={heroVideoUrl} type="video/mp4" />
-                  </video>}
-                </div>
+            ? <section className={`hero service-hero${slug === 'services' ? ' service-directory-hero' : ''}${isServiceDetail ? ' service-detail-hero' : ''}`}>
+                {isServiceDetail
+                  ? <ServiceHeroGraphic slug={servicePage?.slug ?? slug} reducedMotion={prefersReducedMotion} />
+                  : <div className={`hero-media${heroMediaPoster || (!prefersReducedMotion && heroVideoUrl) ? ' has-visual-media' : ''}`} aria-hidden="true" style={heroMediaPoster ? { backgroundImage: `url("${heroMediaPoster}")` } : undefined}>
+                      {!prefersReducedMotion && heroVideoUrl && <video className="hero-video" autoPlay muted loop playsInline preload="metadata" poster={heroMediaPoster}>
+                        <source src={heroVideoUrl} type="video/mp4" />
+                      </video>}
+                    </div>}
                 {slug === 'services' && <ServiceHeroArtwork
                   services={serviceItems}
                   activeSlug={activeDirectoryService?.slug ?? ''}
@@ -1275,18 +1551,19 @@ function App() {
                     {serviceItems.map((service) => {
                       const Icon = service.icon;
                       const isActive = service.slug === activeDirectoryService?.slug;
-                      return <button
+                      return <a
                         className={`service-hero-select${isActive ? ' is-active' : ''}`}
-                        type="button"
                         key={service.slug}
-                        aria-pressed={isActive}
-                        onClick={() => setActiveServiceSlug(service.slug)}
-                      ><Icon size={16} /><span>{serviceShortNames[service.slug] ?? service.title}</span></button>;
+                        href={service.link || pageUrl(service.slug)}
+                        aria-current={isActive ? 'page' : undefined}
+                      ><Icon size={16} /><span>{serviceShortNames[service.slug] ?? service.title}</span></a>;
                     })}
                   </div>}
                 </div>
-                {heroVideoCredit && <p className="hero-video-credit">{heroVideoCredit}</p>}
+                {!isServiceDetail && heroVideoCredit && <p className="hero-video-credit">{heroVideoCredit}</p>}
               </section>
+            : slug === 'social-impact' && socialImpactHeroGallery.length > 0
+            ? <section className="hero social-impact-hero"><MediaCarousel title={title} media={socialImpactHeroGallery} /><div className="hero-content"><p className="eyebrow light"><span /> {siteCopy('brandName', 'VAN REGEN')} / {title}</p><h1>{title}</h1><p>{pageSummary}</p></div></section>
             : <section className={`inner-hero${slug === 'sustainability' ? ' sustainability-hero' : ''}`}><p className="eyebrow"><span /> {siteCopy('brandName', 'VAN REGEN')} / {title}</p><h1>{title}</h1><p>{pageSummary}</p>{slug === 'sustainability' && <div className="sustainability-counter" aria-live="polite"><span className="sustainability-counter-label">E-waste collected &amp; processed</span><div><strong>{sustainabilityProcessedKg === undefined ? '—' : sustainabilityProcessedKg.toLocaleString()}</strong><span>kg</span></div><small>{sustainabilityProcessedKg === undefined ? 'Awaiting verified total' : 'Total entered from verified records'}</small></div>}</section>}
           {contentError && <p className="api-message">{contentError}</p>}
           {detailImageUrl && !isServiceDetail && !usesMediaHero && <figure className="detail-featured-image"><img src={detailImageUrl} alt={detailMedia?.alt_text || title} /></figure>}
@@ -1299,7 +1576,8 @@ function App() {
           {(servicePage?.slug ?? slug) === 'itad-asset-buyback' && <ItadPageContent />}
           {(servicePage?.slug ?? slug) === 'data-destruction' && <DataDestructionPageContent />}
           {pageBodyContent && !['e-waste-recycling', 'epr-documentation', 'itad-asset-buyback', 'data-destruction'].includes(servicePage?.slug ?? slug) && (slug !== 'projects' || isProjectPost) && <article className={`wordpress-content${isProjectPost ? ' projects-content' : ''}`} dangerouslySetInnerHTML={{ __html: pageBodyContent }} />}
-          {isProjectPost && projectPhotos.length > 0 && <section className="project-gallery-section"><p className="eyebrow"><span /> PROJECT PHOTOS</p><div className="project-gallery-grid">{projectPhotos.map((url, index) => <figure className="project-gallery-item" key={`${url}-${index}`}><img src={url} alt={`${title} project photo ${index + 1}`} loading="lazy" /></figure>)}</div></section>}
+          {isProjectPost && projectPhotos.length > 0 && <section className="project-gallery-section"><p className="eyebrow"><span /> PROJECT PHOTOS</p><PhotoCarousel title={title} photos={projectPhotos} /></section>}
+          {slug === 'social-impact' && <section className="social-impact-dashboard"><div className="dashboard-intro"><p className="eyebrow"><span /> IMPACT METRICS</p><h2>{pageCopy('social_impact_heading', 'Every Contribution Creates Possibilities.')}</h2></div><div className="impact-grid"><div className="impact-card"><div className="impact-metric"><strong>0{/* Update with actual count */}</strong><span>00+</span></div><p>Children Supported</p></div><div className="impact-card"><div className="impact-metric"><strong>0{/* Update with actual count */}</strong><span>00+</span></div><p>Devices Refurbished</p></div><div className="impact-card"><div className="impact-metric"><strong>00+</strong></div><p>Schools Reached</p></div><div className="impact-card"><div className="impact-metric"><strong>00+</strong></div><p>Community Programs</p></div></div></section>}
           {slug === 'sustainability' && <section className="inner-calculator sustainability-calculator"><div><p className="eyebrow"><span /> MATERIAL RECOVERY MODEL</p><h2>{pageCopy('sustainability_heading', 'Model an illustrative equivalent')}</h2><p>{pageCopy('sustainability_description', 'Illustrative estimates of recovered materials and avoided emissions from collected electronic waste.')}</p><p className="sustainability-disclaimer">{pageCopy('sustainability_factor_note', 'Illustrative assumptions only. Actual material recovery and emissions outcomes require verified project data.')}</p></div><div className="calculator light-calculator"><div className="sustainability-model-controls"><label>Waste stream<select value={wasteModel} onChange={(event) => setWasteModel(event.target.value as typeof wasteModel)}><option value="mixed">Mixed electronics</option><option value="it">IT equipment</option><option value="mobile">Mobile devices</option></select></label><label>Recovery scenario<select value={recoveryScenario} onChange={(event) => setRecoveryScenario(event.target.value as typeof recoveryScenario)}><option value="conservative">Conservative</option><option value="base">Illustrative</option><option value="optimistic">Optimistic</option></select></label></div><label htmlFor="inner-volume">Electronic waste collected <strong>{wasteKg.toLocaleString()} kg</strong></label><input id="inner-volume" type="range" min="1000" max="100000" step="1000" value={wasteKg} onChange={(event) => setWasteKg(Number(event.target.value))} /><div className="sustainability-results" aria-live="polite"><div><strong>{formatModelEstimate(estimatedMetalsKg, 'kg')}</strong><span>Estimated metals recovered</span></div><div><Leaf size={18} /><strong>{formatModelEstimate(estimatedCo2eKg, 'kg CO2e')}</strong><span>Illustrative CO2e avoided</span></div><div><strong>{formatModelEstimate(estimatedEnergyKwh, 'kWh')}</strong><span>Estimated energy recovered</span></div><div><strong>{formatModelEstimate(estimatedLandfillKg, 'kg')}</strong><span>Estimated landfill diverted</span></div><div><strong>{formatModelEstimate(estimatedWaterLitres, 'L')}</strong><span>Illustrative water savings</span></div></div><p className="sustainability-assumptions">{sustainabilityModelNote}</p></div></section>}
           {slug === 'projects' && <>
             <section className="project-list"><p className="eyebrow"><span /> PROJECTS</p><h2>{pageCopy('projects_section_heading', 'Selected projects')}</h2><p>{projects.length ? pageCopy('projects_section_description', 'Explore project work and case studies published by Van Regen.') : pageCopy('projects_empty_description', 'Verified project details will appear here once they are added in WordPress.')}</p><div className="project-grid">{projects.map((item) => <ProjectCard project={item} key={item.id} />)}</div></section>
@@ -1333,6 +1611,28 @@ function App() {
               </div> : <p className="project-gallery-empty">{pageCopy('projects_gallery_empty', 'Gallery photos will appear here once they are added in WordPress.')}</p>}
             </section>
           </>}
+          {slug === 'social-impact' && <section className="contact-section"><div className="contact-intro"><p className="eyebrow"><span /> PARTNERSHIP</p><h2>Let's Create an Impact Together.</h2><p>Tell us how you would like to collaborate with VAN REGEN.</p></div><form className="inquiry-form" onSubmit={submitInquiry}>
+            {formState === 'sent' ? <div className="form-success" role="status"><Check size={22} /><div><strong>Thank you for your partnership inquiry.</strong><p>The team will follow up using the contact details you provided.</p></div></div> : <>
+              <div className="form-row"><label>Name<input required autoComplete="name" value={inquiry.name} onChange={(event) => updateInquiry('name', event.target.value)} /></label><label>Email address<input required type="email" autoComplete="email" value={inquiry.email} onChange={(event) => updateInquiry('email', event.target.value)} /></label></div>
+              <div className="form-row"><label>Organisation<input required autoComplete="organization" value={inquiry.company} onChange={(event) => updateInquiry('company', event.target.value)} /></label><label>Phone<input type="tel" autoComplete="tel" value={inquiry.phone} onChange={(event) => updateInquiry('phone', event.target.value)} /></label></div>
+              <div className="form-row"><label htmlFor="social-partnership-interest">Partnership interest
+                <select id="social-partnership-interest" required value={inquiry.message ? inquiry.message.split('\n')[0] : ''} onChange={(event) => updateInquiry('message', event.target.value)}>
+                  <option value="">Select partnership type</option>
+                  <option value="Corporate CSR Partnership">Corporate CSR Partnership</option>
+                  <option value="Schools & NGO Collaborations">Schools &amp; NGO Collaborations</option>
+                  <option value="Donate Reusable Devices">Donate Reusable Devices</option>
+                  <option value="Volunteer With Us">Volunteer With Us</option>
+                  <option value="Other partnership opportunity">Other partnership opportunity</option>
+                </select>
+              </label></div>
+              <label>Tell us more
+                <textarea value={inquiry.message} onChange={(event) => updateInquiry('message', event.target.value)} placeholder="Describe your partnership interest or how you'd like to collaborate..." />
+              </label>
+              <label><input type="checkbox" required checked={inquiry.consent} onChange={(event) => updateInquiry('consent', event.target.checked)} />I consent to be contacted about this partnership inquiry</label>
+              {formError && <p className="form-error">{formError}</p>}
+              <button className="button button-lime" type="submit" disabled={formState === 'sending'}>Submit Partnership Enquiry {formState === 'sending' && '...'}</button>
+            </>}
+          </form></section>}
           {(slug === 'contact' || slug === 'contact-quote') && <section className="contact-section"><div className="contact-intro"><p className="eyebrow"><span /> {slug === 'contact-quote' ? 'REQUEST A QUOTE' : 'GET IN TOUCH'}</p><h2>{contactFormHeading}</h2><p>{contactFormDescription}</p><div className="contact-details"><address><MapPin size={18} /><span>{pageCopy('contact_address', 'Plant Gat No. 182, Baramati Road, Near Palkhi Mahamarg, Patas, Tal. Daund, Dist. Pune, Maharashtra - 412219')}</span></address>{contactEmails.map((email) => <a href={`mailto:${email}`} key={email}><Mail size={18} /><span>{email}</span></a>)}{contactPhones.map((phone) => <a href={`tel:${phone.replace(/[^\d+]/g, '')}`} key={phone}><Phone size={18} /><span>{phone}</span></a>)}</div><div className="contact-note"><ShieldCheck size={18} /><span>{pageCopy('contact_privacy_note', 'Your information is used to respond to this inquiry. Please do not include sensitive personal information.')}</span></div></div><form className="inquiry-form" onSubmit={submitInquiry}>
             {formState === 'sent' ? <div className="form-success" role="status"><Check size={22} /><div><strong>{formSuccessMessage}</strong><p>The team will follow up using the contact details you provided.</p></div></div> : <>
               <div className="form-row"><label>Your name<input required autoComplete="name" value={inquiry.name} onChange={(event) => updateInquiry('name', event.target.value)} /></label><label>Company<input required autoComplete="organization" value={inquiry.company} onChange={(event) => updateInquiry('company', event.target.value)} /></label></div>
@@ -1424,7 +1724,7 @@ function App() {
         <div className="footer-top">
           <div className="footer-about">
             <a className="brand footer-brand" href={pageUrl('home')}>
-              <span className="brand-mark">{api?.logoUrl ? <img className="brand-logo" src={api.logoUrl} alt="" /> : <Recycle size={24} />}</span>
+              <span className="brand-mark"><img className="brand-logo" src={api?.logoUrl || defaultLogo} alt="" /></span>
               <span className="brand-name">{siteCopy('brandName', 'VAN REGEN')}<small>{siteCopy('brandTagline', 'RESPONSIBLE RESOURCE RECOVERY')}</small></span>
             </a>
             <p>{siteCopy('footerStatement', 'Resource recovery for a world\nthat keeps moving.').split('\n').map((line, index) => <Fragment key={line + index}>{index > 0 && <br />}{line}</Fragment>)}</p>
@@ -1455,9 +1755,9 @@ function App() {
         <div className="gallery-modal-panel" onClick={(event) => event.stopPropagation()}>
           <div className="gallery-modal-header">
             <h2 id="gallery-modal-title">{activeGallery.title}</h2>
-            <button type="button" onClick={() => setActiveGallery(null)} aria-label="Close gallery"><X size={24} /></button>
+            <button type="button" ref={galleryCloseRef} onClick={() => setActiveGallery(null)} aria-label="Close gallery"><X size={24} /></button>
           </div>
-          <div className="gallery-modal-grid">{activeGallery.photos.map((url, index) => <figure key={`${url}-${index}`}><img src={url} alt={`${activeGallery.title} photo ${index + 1}`} /></figure>)}</div>
+          <PhotoCarousel title={activeGallery.title} photos={activeGallery.photos} />
         </div>
       </div>}
     </div>

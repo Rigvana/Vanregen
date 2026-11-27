@@ -30,9 +30,9 @@ function vanregen_brand_logo() {
     }
 
     return array(
-        'url' => get_site_icon_url(512),
-        'width' => 512,
-        'height' => 512,
+        'url' => get_template_directory_uri() . '/assets/images/van-regen-logo.png',
+        'width' => 768,
+        'height' => 768,
     );
 }
 
@@ -453,7 +453,55 @@ function vanregen_primary_navigation($page_urls) {
     if (has_nav_menu('primary')) {
         $locations = get_nav_menu_locations();
         $items = wp_get_nav_menu_items($locations['primary']);
-        return is_array($items) ? vanregen_menu_tree($items, 0, $page_urls) : array();
+        $tree = is_array($items) ? vanregen_menu_tree($items, 0, $page_urls) : array();
+
+        $has_social_impact = false;
+        foreach ($tree as $item) {
+            if (sanitize_title($item['title']) === 'social-impact') {
+                $has_social_impact = true;
+                break;
+            }
+        }
+        if (!$has_social_impact && !empty($page_urls['social-impact'])) {
+            $social_page = get_page_by_path('social-impact', OBJECT, 'page');
+            if ($social_page) {
+                $tree[] = array(
+                    'id' => (int) $social_page->ID,
+                    'title' => get_the_title($social_page),
+                    'url' => $page_urls['social-impact'],
+                    'target' => '',
+                    'children' => array(),
+                );
+            }
+        }
+
+        foreach ($tree as &$item) {
+            if (sanitize_title($item['title']) !== 'services') {
+                continue;
+            }
+            $has_rare_earth = false;
+            foreach ($item['children'] as $child) {
+                if (sanitize_title($child['title']) === 'rare-earth-minerals') {
+                    $has_rare_earth = true;
+                    break;
+                }
+            }
+            if (!$has_rare_earth) {
+                $rare_earth = get_page_by_path('rare-earth-minerals', OBJECT, 'services');
+                if ($rare_earth) {
+                    $item['children'][] = array(
+                        'id' => (int) $rare_earth->ID,
+                        'title' => get_the_title($rare_earth),
+                        'url' => get_permalink($rare_earth),
+                        'target' => '',
+                        'children' => array(),
+                    );
+                }
+            }
+            break;
+        }
+        unset($item);
+        return $tree;
     }
 
     $service_links = array();
@@ -472,6 +520,8 @@ function vanregen_primary_navigation($page_urls) {
         'about' => 'about-us',
         'projects' => 'projects',
         'sustainability' => 'sustainability',
+        'social-impact' => 'social-impact',
+        'social-impact' => 'social-impact',
         'contact' => 'contact',
     );
     $navigation = array();
@@ -523,6 +573,8 @@ function vanregen_enqueue_assets() {
         'itad-asset-buyback' => 'services/itad-asset-buyback',
         'epr-documentation' => 'services/epr-documentation',
         'sustainability' => 'sustainability',
+        'social-impact' => 'social-impact',
+        'rare-earth-minerals' => 'services/rare-earth-minerals',
         'projects' => 'projects',
         'contact' => 'contact',
         'contact-quote' => 'contact-quote',
@@ -531,7 +583,7 @@ function vanregen_enqueue_assets() {
     foreach ($page_paths as $key => $path) {
         if ($key === 'home') {
             $page_urls[$key] = home_url('/');
-        } elseif (in_array($key, array('e-waste-recycling', 'data-destruction', 'itad-asset-buyback', 'epr-documentation'), true)) {
+        } elseif (in_array($key, array('e-waste-recycling', 'data-destruction', 'itad-asset-buyback', 'epr-documentation', 'rare-earth-minerals'), true)) {
             $page_urls[$key] = vanregen_service_url($key);
         } else {
             $page_urls[$key] = vanregen_page_url($path);

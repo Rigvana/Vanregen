@@ -1,0 +1,236 @@
+:root {
+  --vanregen-admin-paper: #f5f1eb;
+  --vanregen-admin-beige: #e7dcd1;
+  --vanregen-admin-charcoal: #343438;
+  --vanregen-admin-deep: #29292d;
+  --vanregen-admin-copper: #b76547;
+  --vanregen-admin-copper-light: #d49a7a;
+  --vanregen-admin-slate: #6e737b;
+  --vanregen-admin-line: #d5c7ba;
+}
+
+body.wp-admin {
+  color: var(--vanregen-admin-charcoal);
+  background: var(--vanregen-admin-paper);
+}
+
+#wpcontent,
+#wpfooter {
+  background: var(--vanregen-admin-paper);
+}
+
+#wpadminbar,
+#adminmenu,
+#adminmenuback,
+#adminmenuwrap {
+  background: var(--vanregen-admin-deep);
+}
+
+#wpadminbar .ab-item,
+#wpadminbar a.ab-item,
+#wpadminbar > #wp-toolbar span.ab-label,
+#wpadminbar > #wp-toolbar span.noticon {
+  color: var(--vanregen-admin-paper);
+}
+
+#wpadminbar .ab-icon:before,
+#wpadminbar .ab-item:before,
+#wpadminbar .ab-item:after {
+  color: var(--vanregen-admin-copper-light);
+}
+
+#adminmenu a,
+#adminmenu div.wp-menu-image:before {
+  color: var(--vanregen-admin-paper);
+}
+
+#adminmenu div.wp-menu-image:before {
+  color: var(--vanregen-admin-copper-light);
+}
+
+#adminmenu li.menu-top:hover,
+#adminmenu li.opensub > a.menu-top,
+#adminmenu li > a.menu-top:focus {
+  color: var(--vanregen-admin-paper);
+  background: var(--vanregen-admin-charcoal);
+}
+
+#adminmenu li:hover div.wp-menu-image:before,
+#adminmenu li.opensub div.wp-menu-image:before,
+#adminmenu li > a.menu-top:focus + div.wp-menu-image:before {
+  color: var(--vanregen-admin-copper-light);
+}
+
+#adminmenu .wp-has-current-submenu > a.wp-has-current-submenu,
+#adminmenu .wp-has-current-submenu .wp-submenu,
+#adminmenu .wp-menu-open,
+#adminmenu .current a.menu-top {
+  color: #fff;
+  background: var(--vanregen-admin-copper);
+}
+
+#adminmenu .wp-submenu {
+  background: var(--vanregen-admin-charcoal);
+}
+
+#adminmenu .wp-submenu a {
+  color: var(--vanregen-admin-paper);
+}
+
+#adminmenu .wp-submenu a:hover,
+#adminmenu .wp-submenu a:focus {
+  color: var(--vanregen-admin-copper-light);
+}
+
+#adminmenu .awaiting-mod,
+#adminmenu .update-plugins {
+  color: var(--vanregen-admin-deep);
+  background: var(--vanregen-admin-copper-light);
+}
+
+#wpbody-content h1,
+#wpbody-content h2,
+#wpbody-content h3,
+#wpbody-content h4 {
+  color: var(--vanregen-admin-charcoal);
+}
+
+#wpbody-content a {
+  color: #8f4e38;
+}
+
+#wpbody-content a:hover,
+#wpbody-content a:focus {
+  color: var(--vanregen-admin-copper);
+}
+
+.wrap .page-title-action,
+.wp-core-ui .button-primary,
+.wp-core-ui .button-primary:active,
+.wp-core-ui .button-primary:focus {
+  color: #fff;
+  background: var(--vanregen-admin-copper);
+  border-color: #a6533b;
+  box-shadow: none;
+}
+
+.wrap .page-title-action:hover,
+.wp-core-ui .button-primary:hover {
+  color: var(--vanregen-admin-deep);
+  background: var(--vanregen-admin-copper-light);
+  border-color: var(--vanregen-admin-copper);
+}
+
+.wp-core-ui .button,
+.wp-core-ui .button-secondary {
+  color: var(--vanregen-admin-charcoal);
+  background: var(--vanregen-admin-paper);
+  border-color: var(--vanregen-admin-line);
+}
+
+.wp-core-ui .button:hover,
+.wp-core-ui .button-secondary:hover {
+  color: var(--vanregen-admin-deep);
+  background: var(--vanregen-admin-beige);
+  border-color: var(--vanregen-admin-copper-light);
+}
+
+.postbox,
+.stuffbox,
+.card,
+.welcome-panel {
+  color: var(--vanregen-admin-charcoal);
+  background: var(--vanregen-admin-paper);
+  border-color: var(--vanregen-admin-line);
+}
+
+.postbox .hndle,
+.postbox-header,
+.stuffbox .hndle {
+  color: var(--vanregen-admin-charcoal);
+  border-color: var(--vanregen-admin-line);
+}
+
+.form-table th,
+.form-wrap label {
+  color: var(--vanregen-admin-charcoal);
+}
+
+input[type="text"],
+input[type="search"],
+input[type="email"],
+input[type="url"],
+input[type="password"],
+input[type="number"],
+select,
+textarea {
+  color: var(--vanregen-admin-charcoal);
+  background: var(--vanregen-admin-paper);
+  border-color: var(--vanregen-admin-line);
+}
+
+input[type="checkbox"],
+input[type="radio"],
+input[type="range"] {
+  accent-color: var(--vanregen-admin-copper);
+}
+
+input:focus,
+select:focus,
+textarea:focus,
+.wp-core-ui .button:focus-visible,
+.wp-core-ui .button-primary:focus-visible {
+  border-color: var(--vanregen-admin-copper);
+  box-shadow: 0 0 0 1px var(--vanregen-admin-copper);
+  outline-color: var(--vanregen-admin-copper-light);
+}
+
+.notice {
+  border-top-color: var(--vanregen-admin-line);
+  border-right-color: var(--vanregen-admin-line);
+  border-bottom-color: var(--vanregen-admin-line);
+}
+
+.block-editor-page .interface-interface-skeleton__content,
+.edit-post-layout__content {
+  background: var(--vanregen-admin-paper);
+}
+
+.editor-styles-wrapper {
+  color: var(--vanregen-admin-charcoal);
+  background: var(--vanregen-admin-paper);
+}
+
+.attachments .attachment {
+  position: relative;
+}
+
+.attachments .attachment .vanregen-media-delete {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  z-index: 20;
+  min-height: 28px;
+  padding: 4px 9px;
+  color: #fff;
+  background: #a43f2d;
+  border: 0;
+  border-radius: 2px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.attachments .attachment .vanregen-media-delete:hover {
+  background: #7e3024;
+}
+
+.attachments .attachment .vanregen-media-delete:focus-visible {
+  outline: 2px solid var(--vanregen-admin-charcoal);
+  outline-offset: 2px;
+}
+
+.attachments .attachment .vanregen-media-delete:disabled {
+  cursor: wait;
+  opacity: .65;
+}
