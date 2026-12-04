@@ -1,9 +1,19 @@
 import { useEffect, useRef, useState } from 'react';
-import { Battery, CircuitBoard, Factory, FileCheck2, HardHat, Laptop, Recycle, ShieldCheck, type LucideIcon } from 'lucide-react';
+import { Battery, CircuitBoard, Database, Factory, FileCheck2, HardHat, Laptop, Recycle, ShieldCheck, type LucideIcon } from 'lucide-react';
 import type * as Three from 'three';
 import circuitBoardUrl from '../assets/models/circuit-board.glb?url';
 import hardDriveUrl from '../assets/models/hard-drive.glb?url';
 import smartphoneUrl from '../assets/models/smartphone.glb?url';
+import realDroneUrl from '../assets/models/real-drone.glb?url';
+import ceramicStarterUrl from '../assets/models/ceramic-starter.glb?url';
+import neodymiumPhotoUrl from '../assets/images/neodymium.jpg?url';
+import dysprosiumPhotoUrl from '../assets/images/dysprosium.jpg?url';
+import praseodymiumPhotoUrl from '../assets/images/praseodymium.jpg?url';
+import lanthanumPhotoUrl from '../assets/images/lanthanum.jpg?url';
+import ceriumPhotoUrl from '../assets/images/cerium.jpg?url';
+import terbiumPhotoUrl from '../assets/images/terbium.jpg?url';
+import europiumPhotoUrl from '../assets/images/europium.jpg?url';
+import yttriumPhotoUrl from '../assets/images/yttrium.jpg?url';
 import { createStudioEnvironment } from './heroLighting';
 
 type ThreeModule = typeof import('three');
@@ -17,6 +27,7 @@ const fallbackIcons: Record<string, LucideIcon> = {
   'industrial-demolition-dismantling': Factory,
   'industrial-dismantling': Factory,
   'port-crane-dismantling': HardHat,
+  'rare-earth-minerals': Database,
 };
 
 function createArtwork(three: ThreeModule, slug: string) {
@@ -29,10 +40,13 @@ function createArtwork(three: ThreeModule, slug: string) {
   scene.add(motion);
   motion.add(artwork, accents);
   let phoneSlot: Three.Group | undefined;
+  const rareEarthStageLabels: Array<{ sprite: Three.Sprite; setText: (text: string) => void }> = [];
+  const rareEarthStageMinerals: Three.Group[] = [];
+  const rareEarthStageObjects: Three.Group[] = [];
 
-  const blue = new three.MeshStandardMaterial({ color: 0x12607a, metalness: 0.42, roughness: 0.43 });
-  const deep = new three.MeshStandardMaterial({ color: 0x172b33, metalness: 0.35, roughness: 0.48 });
-  const copper = new three.MeshStandardMaterial({ color: 0xfdcca2, metalness: 0.8, roughness: 0.3 });
+  const blue = new three.MeshStandardMaterial({ color: 0x632b35, metalness: 0.42, roughness: 0.43 });
+  const deep = new three.MeshStandardMaterial({ color: 0x632b35, metalness: 0.35, roughness: 0.48 });
+  const copper = new three.MeshStandardMaterial({ color: 0xd98227, metalness: 0.8, roughness: 0.3 });
   const metal = new three.MeshStandardMaterial({ color: 0x99aeb5, metalness: 0.8, roughness: 0.32 });
   const light = new three.MeshStandardMaterial({ color: 0xe4e9e3, metalness: 0.08, roughness: 0.75 });
   const boxGeometry = new three.BoxGeometry(1, 1, 1);
@@ -152,27 +166,27 @@ function createArtwork(three: ThreeModule, slug: string) {
     const context = canvas.getContext('2d');
     if (!context) throw new Error('Unable to create the service laptop screen.');
     const screen = context.createLinearGradient(0, 0, 1024, 630);
-    screen.addColorStop(0, '#123343');
-    screen.addColorStop(1, '#071923');
+    screen.addColorStop(0, '#028AA4');
+    screen.addColorStop(1, '#028AA4');
     context.fillStyle = screen;
     context.fillRect(0, 0, 1024, 630);
-    context.fillStyle = '#dcebea';
+    context.fillStyle = '#52DFDD';
     context.font = 'bold 38px sans-serif';
     context.fillText('ASSET REVIEW', 72, 105);
-    context.fillStyle = '#d99b7a';
+    context.fillStyle = '#21BABC';
     context.fillRect(72, 135, 250, 5);
-    context.fillStyle = '#678690';
+    context.fillStyle = '#099FAD';
     context.font = '24px sans-serif';
     context.fillText('Equipment  /  Recovery', 72, 193);
     for (let i = 0; i < 3; i++) {
       const x = 72 + i * 290;
-      context.fillStyle = '#1b4351';
+      context.fillStyle = '#099FAD';
       context.fillRect(x, 245, 250, 220);
-      context.fillStyle = '#a8c4c6';
+      context.fillStyle = '#52DFDD';
       context.fillRect(x + 25, 280, 100, 8);
-      context.fillStyle = '#d99b7a';
+      context.fillStyle = '#21BABC';
       context.fillRect(x + 25, 335, 170, 6);
-      context.fillStyle = '#597b83';
+      context.fillStyle = '#21BABC';
       context.fillRect(x + 25, 365, 140, 6);
     }
     const screenTexture = new three.CanvasTexture(canvas);
@@ -208,23 +222,23 @@ function createArtwork(three: ThreeModule, slug: string) {
     canvas.height = 672;
     const context = canvas.getContext('2d');
     if (!context) throw new Error('Unable to create the service document artwork.');
-    context.fillStyle = '#e8ede8';
+    context.fillStyle = '#52DFDD';
     context.fillRect(0, 0, canvas.width, canvas.height);
-    context.fillStyle = '#173c4d';
+    context.fillStyle = '#099FAD';
     context.font = 'bold 42px sans-serif';
     context.fillText('EPR', 52, 94);
     context.font = 'bold 19px sans-serif';
     context.fillText('MATERIAL RECORDS', 52, 132);
-    context.fillStyle = '#d99b7a';
+    context.fillStyle = '#21BABC';
     context.fillRect(52, 153, 408, 5);
     context.font = '18px sans-serif';
     for (let i = 0; i < 4; i++) {
       const y = 215 + i * 87;
-      context.strokeStyle = '#8da2a8';
+      context.strokeStyle = '#52DFDD';
       context.strokeRect(54, y - 18, 25, 25);
-      context.fillStyle = '#244d5b';
+      context.fillStyle = '#099FAD';
       context.fillText(['COLLECTION', 'PROCESSING', 'RECORDS', 'REPORTING'][i], 98, y + 2);
-      context.fillStyle = '#b7c6c6';
+      context.fillStyle = '#3DDBD9';
       context.fillRect(98, y + 15, 300, 5);
     }
     const documentTexture = new three.CanvasTexture(canvas);
@@ -251,6 +265,183 @@ function createArtwork(three: ThreeModule, slug: string) {
       box(report, [0.4, 0.035, 0.02], [0, 0.25 - i * 0.2, 0.07], copper);
     }
     artwork.add(report);
+  } else if (slug === 'rare-earth-minerals') {
+    const createHeroLabel = (text: string, width = 2.05) => {
+      const canvas = document.createElement('canvas');
+      canvas.width = 512;
+      canvas.height = 128;
+      const context = canvas.getContext('2d');
+      if (!context) throw new Error('Unable to create the Rare Earth application label.');
+      const texture = new three.CanvasTexture(canvas);
+      texture.colorSpace = three.SRGBColorSpace;
+      const sprite = new three.Sprite(new three.SpriteMaterial({ map: texture, transparent: true, depthTest: false }));
+      sprite.scale.set(width, 0.405, 1);
+      const setText = (nextText: string) => {
+        context.clearRect(0, 0, canvas.width, canvas.height);
+        context.fillStyle = 'rgba(2,138,164,.92)';
+        context.beginPath();
+        context.roundRect(8, 8, 496, 112, 20);
+        context.fill();
+        context.strokeStyle = '#52DFDD';
+        context.lineWidth = 4;
+        context.stroke();
+        context.fillStyle = '#eaf7f4';
+        context.textAlign = 'center';
+        context.textBaseline = 'middle';
+        context.font = '700 30px sans-serif';
+        context.fillText(nextText, 256, 64);
+        texture.needsUpdate = true;
+      };
+      setText(text);
+      return { sprite, setText };
+    };
+
+    const createMineralPhoto = (photoUrl: string) => {
+      const group = new three.Group();
+      const texture = new three.TextureLoader().load(photoUrl);
+      texture.colorSpace = three.SRGBColorSpace;
+      const photoMaterial = new three.MeshPhysicalMaterial({
+        map: texture,
+        roughness: 0.38,
+        metalness: 0.08,
+        clearcoat: 0.25,
+        side: three.DoubleSide,
+      });
+      const photo = new three.Mesh(new three.PlaneGeometry(1.62, 1.32), photoMaterial);
+      photo.position.z = 0.08;
+      photo.castShadow = true;
+      group.add(photo);
+      const frameMaterial = new three.MeshPhysicalMaterial({ color: 0xfdcca2, metalness: 0.72, roughness: 0.22, clearcoat: 0.38 });
+      box(group, [1.78, 0.08, 0.09], [0, 0.76, 0], frameMaterial);
+      box(group, [1.78, 0.08, 0.09], [0, -0.76, 0], frameMaterial);
+      box(group, [0.08, 1.58, 0.09], [-0.85, 0, 0], frameMaterial);
+      box(group, [0.08, 1.58, 0.09], [0.85, 0, 0], frameMaterial);
+      group.rotation.z = -0.04;
+      return group;
+    };
+
+    const createMotor = (ev: boolean) => {
+      const group = new three.Group();
+      const motorMaterial = new three.MeshPhysicalMaterial({ color: ev ? 0x4a7f82 : 0x4f6870, metalness: 0.78, roughness: 0.22, clearcoat: 0.45 });
+      const copperMaterial = new three.MeshStandardMaterial({ color: 0xb36d48, metalness: 0.72, roughness: 0.25 });
+      const blackMaterial = new three.MeshPhysicalMaterial({ color: 0x10191c, metalness: 0.68, roughness: 0.28 });
+      cylinder(group, 0.68, 1.35, [0, 0, 0], motorMaterial).rotation.z = Math.PI / 2;
+      disk(group, 0.72, 0.12, [-0.72, 0, 0], motorMaterial);
+      disk(group, 0.72, 0.12, [0.72, 0, 0], motorMaterial);
+      cylinder(group, 0.14, 1.85, [0, 0, 0], copperMaterial).rotation.z = Math.PI / 2;
+      for (let i = 0; i < (ev ? 8 : 5); i++) {
+        ring(group, 0.78, 0.025, copperMaterial).position.set(-0.45 + i * 0.13, 0, 0);
+      }
+      for (let i = 0; i < 12; i++) {
+        const fin = box(group, [0.08, 0.09, 1.38], [0, -0.62 + i * 0.112, 0], blackMaterial);
+        fin.rotation.z = 0;
+      }
+      return group;
+    };
+
+    const createAlloyIngots = () => {
+      const group = new three.Group();
+      const alloy = new three.MeshPhysicalMaterial({ color: 0xd4b28a, metalness: 0.82, roughness: 0.2, clearcoat: 0.35 });
+      for (let i = 0; i < 3; i++) {
+        const ingot = box(group, [1.15, 0.42, 0.72], [0, -0.48 + i * 0.5, 0], alloy);
+        ingot.rotation.z = (i - 1) * 0.08;
+      }
+      return group;
+    };
+
+    const createLens = () => {
+      const group = new three.Group();
+      const glass = new three.MeshPhysicalMaterial({ color: 0x83c6d2, metalness: 0.12, roughness: 0.08, transmission: 0.58, thickness: 0.4, clearcoat: 1 });
+      const housing = new three.MeshStandardMaterial({ color: 0x27383d, metalness: 0.65, roughness: 0.25 });
+      cylinder(group, 0.72, 0.18, [0, 0, 0], housing).rotation.x = Math.PI / 2;
+      cylinder(group, 0.58, 0.16, [0, 0, 0.16], glass).rotation.x = Math.PI / 2;
+      cylinder(group, 0.44, 0.12, [0, 0, 0.28], glass).rotation.x = Math.PI / 2;
+      ring(group, 0.63, 0.035, housing).position.z = 0.25;
+      ring(group, 0.48, 0.022, copper).position.z = 0.27;
+      ring(group, 0.34, 0.018, housing).position.z = 0.36;
+      return group;
+    };
+
+    const createPolishingPad = () => {
+      const group = new three.Group();
+      const housing = new three.MeshPhysicalMaterial({ color: 0x263e46, metalness: 0.62, roughness: 0.22, clearcoat: 0.4 });
+      const pad = new three.MeshPhysicalMaterial({ color: 0xd5d6c8, roughness: 0.72, metalness: 0.05 });
+      cylinder(group, 0.82, 0.16, [0, -0.08, 0], housing).rotation.x = Math.PI / 2;
+      cylinder(group, 0.69, 0.12, [0, 0.04, 0.04], pad).rotation.x = Math.PI / 2;
+      cylinder(group, 0.18, 0.9, [0, 0.56, 0], housing);
+      return group;
+    };
+
+    const createDisplay = () => {
+      const group = new three.Group();
+      const frame = new three.MeshPhysicalMaterial({ color: 0x26383d, metalness: 0.72, roughness: 0.24 });
+      box(group, [1.65, 1.05, 0.12], [0, 0, 0], frame);
+      const screen = new three.MeshStandardMaterial({ color: 0x69a8bd, emissive: 0x1a5a70, emissiveIntensity: 0.75, roughness: 0.2 });
+      box(group, [1.46, 0.86, 0.02], [0, 0, 0.08], screen);
+      for (let i = 0; i < 5; i++) {
+        box(group, [0.18, 0.035, 0.01], [0.48 - i * 0.24, -0.33, 0.1], copper);
+      }
+      cylinder(group, 0.08, 0.5, [0, -0.74, 0], frame);
+      box(group, [0.72, 0.08, 0.42], [0, -1.02, 0], frame);
+      return group;
+    };
+
+    const createLighting = () => {
+      const group = new three.Group();
+      const bulbGlass = new three.MeshPhysicalMaterial({ color: 0xe6f5ef, roughness: 0.08, transmission: 0.72, thickness: 0.2, clearcoat: 1 });
+      const bulb = new three.Mesh(new three.SphereGeometry(0.64, 32, 20), bulbGlass);
+      bulb.scale.y = 1.15;
+      group.add(bulb);
+      cylinder(group, 0.32, 0.32, [0, -0.74, 0], deep);
+      ring(group, 0.38, 0.035, copper).position.y = -0.9;
+      return group;
+    };
+
+    const createCeramics = () => {
+      const group = new three.Group();
+      const ceramic = new three.MeshPhysicalMaterial({ color: 0xe1c9a6, roughness: 0.48, metalness: 0.04, clearcoat: 0.25 });
+      for (let i = 0; i < 4; i++) {
+        const tile = box(group, [0.55, 0.55, 0.55], [-0.72 + (i % 2) * 1.44, -0.45 + Math.floor(i / 2) * 0.72, 0], ceramic);
+        tile.rotation.set((i % 2) * 0.08, (i % 3) * 0.1, (i % 2) * 0.05);
+      }
+      return group;
+    };
+
+    const stages = [
+      { mineral: 'Nd', name: 'NEODYMIUM', use: 'HARD DRIVES & MOTORS', photo: neodymiumPhotoUrl, object: createMotor(false) },
+      { mineral: 'Dy', name: 'DYSPROSIUM', use: 'HEAT-RESISTANT EV MOTORS', photo: dysprosiumPhotoUrl, object: createMotor(true) },
+      { mineral: 'Pr', name: 'PRASEODYMIUM', use: 'SPECIALIST ALLOYS', photo: praseodymiumPhotoUrl, object: createAlloyIngots() },
+      { mineral: 'La', name: 'LANTHANUM', use: 'OPTICAL GLASS', photo: lanthanumPhotoUrl, object: createLens() },
+      { mineral: 'Ce', name: 'CERIUM', use: 'GLASS & COMPONENT POLISHING', photo: ceriumPhotoUrl, object: createPolishingPad() },
+      { mineral: 'Tb', name: 'TERBIUM', use: 'DISPLAY PHOSPHORS', photo: terbiumPhotoUrl, object: createDisplay() },
+      { mineral: 'Eu', name: 'EUROPIUM', use: 'DISPLAY & LIGHTING PHOSPHORS', photo: europiumPhotoUrl, object: createLighting() },
+      { mineral: 'Y', name: 'YTTRIUM', use: 'CERAMICS & LIGHTING', photo: yttriumPhotoUrl, object: createCeramics() },
+    ];
+
+    stages.forEach((stage, index) => {
+      const mineralGroup = createMineralPhoto(stage.photo);
+      mineralGroup.position.set(-0.95, 0.05, 0);
+      mineralGroup.visible = index === 0;
+      artwork.add(mineralGroup);
+      rareEarthStageMinerals.push(mineralGroup);
+
+      stage.object.position.set(1.05, 0, 0);
+      stage.object.visible = index === 0;
+      artwork.add(stage.object);
+      rareEarthStageObjects.push(stage.object);
+
+      const label = createHeroLabel(`${stage.mineral} · ${stage.name}`, 2.2);
+      label.sprite.position.set(-0.95, 1.45, 0.5);
+      label.sprite.visible = index === 0;
+      artwork.add(label.sprite);
+      rareEarthStageLabels.push(label);
+
+      const useLabel = createHeroLabel(stage.use, 1.72);
+      useLabel.sprite.position.set(1.05, 1.28, 0.5);
+      useLabel.sprite.visible = index === 0;
+      artwork.add(useLabel.sprite);
+      rareEarthStageLabels.push(useLabel);
+    });
   } else if (slug === 'battery-recycling') {
     box(artwork, [2.4, 0.22, 1.05], [0, -1.02, 0], deep);
     const canvas = document.createElement('canvas');
@@ -259,15 +450,15 @@ function createArtwork(three: ThreeModule, slug: string) {
     const context = canvas.getContext('2d');
     if (!context) throw new Error('Unable to create the service battery artwork.');
     const wrap = context.createLinearGradient(0, 0, 512, 0);
-    wrap.addColorStop(0, '#14252a');
-    wrap.addColorStop(0.5, '#345563');
-    wrap.addColorStop(1, '#14252a');
+    wrap.addColorStop(0, '#028AA4');
+    wrap.addColorStop(0.5, '#099FAD');
+    wrap.addColorStop(1, '#028AA4');
     context.fillStyle = wrap;
     context.fillRect(0, 0, 512, 512);
-    context.fillStyle = '#d99b7a';
+    context.fillStyle = '#21BABC';
     context.fillRect(0, 38, 512, 15);
     context.fillRect(0, 451, 512, 10);
-    context.fillStyle = '#dae2df';
+    context.fillStyle = '#52DFDD';
     context.textAlign = 'center';
     context.font = 'bold 43px sans-serif';
     context.fillText('Li-ion', 256, 200);
@@ -325,12 +516,14 @@ function createArtwork(three: ThreeModule, slug: string) {
   scene.add(new three.AmbientLight(0xffffff, 1.0));
   const key = new three.DirectionalLight(0xe4f6ff, 2.3);
   key.position.set(-2, 4, 5);
+  key.castShadow = true;
   scene.add(key);
   const warm = new three.DirectionalLight(0xfdcca2, 1.6);
   warm.position.set(4, -1, 3);
+  warm.castShadow = true;
   scene.add(warm);
   motion.rotation.set(slug === 'itad-asset-buyback' ? 0.48 : -0.22, -0.5, 0.02);
-  return { scene, artwork: motion, procedural: artwork, phoneSlot };
+  return { scene, artwork: motion, procedural: artwork, phoneSlot, rareEarthStageLabels, rareEarthStageMinerals, rareEarthStageObjects };
 }
 
 function disposeScene(scene: Three.Scene | Three.Group) {
@@ -384,6 +577,8 @@ export default function ServiceHeroGraphic({ slug, reducedMotion }: { slug: stri
       try {
         renderer = new three.WebGLRenderer({ alpha: true, antialias: true, powerPreference: 'low-power' });
         const activeRenderer = renderer;
+        activeRenderer.shadowMap.enabled = true;
+        activeRenderer.shadowMap.type = three.PCFShadowMap;
         const graphic = createArtwork(three, slug);
         scene = graphic.scene;
         const camera = new three.PerspectiveCamera(36, 1, 0.1, 30);
@@ -418,6 +613,20 @@ export default function ServiceHeroGraphic({ slug, reducedMotion }: { slug: stri
           if (!visible || document.hidden || contextLost || reducedMotion) return;
           graphic.artwork.rotation.y = -0.5 + Math.sin(time * 0.00045) * 0.13;
           graphic.artwork.position.y = Math.sin(time * 0.0008) * 0.06;
+          if (slug === 'rare-earth-minerals') {
+            const stage = Math.floor(time / 4200) % graphic.rareEarthStageMinerals.length;
+            graphic.rareEarthStageMinerals.forEach((mineral, index) => {
+              mineral.visible = index === stage;
+              if (index === stage) mineral.rotation.y += 0.002;
+            });
+            graphic.rareEarthStageObjects.forEach((object, index) => {
+              object.visible = index === stage;
+              if (index === stage) object.rotation.y = Math.sin(time * 0.001) * 0.12;
+            });
+            graphic.rareEarthStageLabels.forEach((label, index) => {
+              label.sprite.visible = index === stage * 2 || index === stage * 2 + 1;
+            });
+          }
           render();
           frame = requestAnimationFrame(tick);
         };
@@ -461,6 +670,49 @@ export default function ServiceHeroGraphic({ slug, reducedMotion }: { slug: stri
         const modelUrl = slug === 'e-waste-recycling' ? circuitBoardUrl
           : slug === 'data-destruction' ? hardDriveUrl
             : slug === 'itad-asset-buyback' ? smartphoneUrl : undefined;
+        if (slug === 'rare-earth-minerals') {
+          void import('three/addons/loaders/GLTFLoader.js').then(({ GLTFLoader }) => {
+            const loader = new GLTFLoader();
+            const useAssets: Array<{ url: string; stageIndex: number; scale: number }> = [
+              { url: hardDriveUrl, stageIndex: 0, scale: 1.25 },
+              { url: realDroneUrl, stageIndex: 1, scale: 1.25 },
+              { url: ceramicStarterUrl, stageIndex: 7, scale: 1.10 },
+            ];
+
+
+            useAssets.forEach(({ url, stageIndex, scale }) => {
+              void loader.loadAsync(url).then((gltf) => {
+                if (cancelled || contextLost) {
+                  disposeScene(gltf.scene);
+                  return;
+                }
+                const target = graphic.rareEarthStageObjects[stageIndex];
+                if (!target) {
+                  disposeScene(gltf.scene);
+                  return;
+                }
+                target.children.forEach((child) => { child.visible = false; });
+                const bounds = new three.Box3().setFromObject(gltf.scene);
+                gltf.scene.position.sub(bounds.getCenter(new three.Vector3()));
+                const size = new three.Box3().setFromObject(gltf.scene).getSize(new three.Vector3());
+                const extent = Math.max(size.x, size.y, size.z);
+                if (extent) gltf.scene.scale.setScalar(scale / extent);
+                gltf.scene.traverse((object) => {
+                  if (object instanceof three.Mesh) {
+                    object.castShadow = true;
+                    object.receiveShadow = true;
+                  }
+                });
+                target.add(gltf.scene);
+                render();
+              }).catch((error: unknown) => {
+                if (!cancelled) console.error(`Rare Earth use stage ${stageIndex} model could not load; showing procedural object.`, error);
+              });
+            });
+          }).catch((error: unknown) => {
+            if (!cancelled) console.error('Rare Earth real-object loader could not start.', error);
+          });
+        }
         if (modelUrl) {
           void import('three/addons/loaders/GLTFLoader.js').then(({ GLTFLoader }) => new GLTFLoader().loadAsync(modelUrl))
             .then((gltf) => {

@@ -3,75 +3,16 @@
     "file": "assets/van-regen-logo-BRpJ-CtN.png",
     "src": "assets/images/van-regen-logo.png"
   },
-  "assets/models/anthurium.glb": {
-    "file": "assets/anthurium-NpCDW0ke.glb",
-    "src": "assets/models/anthurium.glb"
-  },
-  "assets/models/banyan.glb": {
-    "file": "assets/banyan-CrUFWfJi.glb",
-    "src": "assets/models/banyan.glb"
-  },
-  "assets/models/bark-brown-01-normal.jpg": {
-    "file": "assets/bark-brown-01-normal-sZr7tgls.jpg",
-    "src": "assets/models/bark-brown-01-normal.jpg"
-  },
-  "assets/models/bark-brown-01.jpg": {
-    "file": "assets/bark-brown-01-CN3mz5mc.jpg",
-    "src": "assets/models/bark-brown-01.jpg"
-  },
-  "assets/models/circuit-board.glb": {
-    "file": "assets/circuit-board-BqKZJAuq.glb",
-    "src": "assets/models/circuit-board.glb"
-  },
-  "assets/models/fern.glb": {
-    "file": "assets/fern-qxJtu9la.glb",
-    "src": "assets/models/fern.glb"
-  },
-  "assets/models/hard-drive.glb": {
-    "file": "assets/hard-drive-UY6b4f_c.glb",
-    "src": "assets/models/hard-drive.glb"
-  },
-  "assets/models/smartphone.glb": {
-    "file": "assets/smartphone-BaxI79iJ.glb",
-    "src": "assets/models/smartphone.glb"
-  },
   "index.html": {
-    "file": "assets/index-oNJy1AEf.js",
+    "file": "assets/index-CTjR_WpD.js",
     "name": "index",
     "src": "index.html",
     "isEntry": true,
-    "dynamicImports": [
-      "node_modules/three/build/three.module.js",
-      "node_modules/three/examples/jsm/loaders/GLTFLoader.js"
-    ],
     "css": [
-      "assets/index-BZltqnQN.css"
+      "assets/index-BM-UtBce.css"
     ],
     "assets": [
-      "assets/circuit-board-BqKZJAuq.glb",
-      "assets/hard-drive-UY6b4f_c.glb",
-      "assets/smartphone-BaxI79iJ.glb",
-      "assets/fern-qxJtu9la.glb",
-      "assets/banyan-CrUFWfJi.glb",
-      "assets/anthurium-NpCDW0ke.glb",
-      "assets/bark-brown-01-CN3mz5mc.jpg",
-      "assets/bark-brown-01-normal-sZr7tgls.jpg",
       "assets/van-regen-logo-BRpJ-CtN.png"
-    ]
-  },
-  "node_modules/three/build/three.module.js": {
-    "file": "assets/three.module-CeVBJVoU.js",
-    "name": "three.module",
-    "src": "node_modules/three/build/three.module.js",
-    "isDynamicEntry": true
-  },
-  "node_modules/three/examples/jsm/loaders/GLTFLoader.js": {
-    "file": "assets/GLTFLoader-Cb5OHE5p.js",
-    "name": "GLTFLoader",
-    "src": "node_modules/three/examples/jsm/loaders/GLTFLoader.js",
-    "isDynamicEntry": true,
-    "imports": [
-      "node_modules/three/build/three.module.js"
     ]
   }
 }

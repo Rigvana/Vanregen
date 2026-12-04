@@ -18,7 +18,7 @@ function createBoardTexture(three: ThreeModule) {
   canvas.width = canvas.height = 1024;
   const context = canvas.getContext('2d');
   if (!context) throw new Error('Unable to create the home hero circuit-board texture.');
-  context.fillStyle = '#07546a';
+  context.fillStyle = '#17232d';
   context.fillRect(0, 0, 1024, 1024);
   let seed = 1397;
   const random = () => {
@@ -26,7 +26,7 @@ function createBoardTexture(three: ThreeModule) {
     return seed / 4294967296;
   };
   for (let i = 0; i < 6000; i++) {
-    context.fillStyle = random() > 0.5 ? 'rgba(147,216,218,.08)' : 'rgba(0,15,20,.08)';
+    context.fillStyle = random() > 0.5 ? 'rgba(217,130,39,.12)' : 'rgba(9,159,173,.10)';
     context.fillRect(random() * 1024, random() * 1024, 1 + random() * 3, 1 + random() * 3);
   }
   for (let i = 0; i < 88; i++) {
@@ -34,7 +34,7 @@ function createBoardTexture(three: ThreeModule) {
     const y = 20 + random() * 980;
     const length = 35 + random() * 160;
     const direction = random() > 0.5 ? 1 : -1;
-    context.strokeStyle = i % 3 === 0 ? 'rgba(234,190,103,.5)' : 'rgba(99,187,190,.4)';
+    context.strokeStyle = i % 3 === 0 ? 'rgba(217,130,39,.58)' : 'rgba(9,159,173,.48)';
     context.lineWidth = i % 4 === 0 ? 2 : 1;
     context.beginPath();
     context.moveTo(x, y);
@@ -64,10 +64,10 @@ function createLeafTexture(three: ThreeModule) {
   const context = canvas.getContext('2d');
   if (!context) throw new Error('Unable to create the home hero foliage texture.');
   const gradient = context.createLinearGradient(0, 0, 256, 0);
-  gradient.addColorStop(0, '#166d70');
-  gradient.addColorStop(0.48, '#7bc1a9');
-  gradient.addColorStop(0.52, '#a2dbc1');
-  gradient.addColorStop(1, '#1b7272');
+  gradient.addColorStop(0, '#17232d');
+  gradient.addColorStop(0.48, '#099FAD');
+  gradient.addColorStop(0.52, '#52DFDD');
+  gradient.addColorStop(1, '#17232d');
   context.fillStyle = gradient;
   context.fillRect(0, 0, 256, 512);
   context.strokeStyle = 'rgba(225, 246, 204, .5)';
@@ -98,8 +98,8 @@ function createScene(three: ThreeModule) {
   scene.add(artwork);
 
   const blue = new three.MeshStandardMaterial({ map: createBoardTexture(three), metalness: 0.3, roughness: 0.48 });
-  const dark = new three.MeshStandardMaterial({ color: 0x10232b, metalness: 0.55, roughness: 0.3 });
-  const copper = new three.MeshStandardMaterial({ color: 0xfdcca2, metalness: 0.9, roughness: 0.23 });
+  const dark = new three.MeshStandardMaterial({ color: 0x632b35, metalness: 0.55, roughness: 0.3 });
+  const copper = new three.MeshStandardMaterial({ color: 0xd98227, metalness: 0.9, roughness: 0.23 });
   const metal = new three.MeshStandardMaterial({ color: 0x9fb3b8, metalness: 0.9, roughness: 0.24 });
   const glass = new three.MeshPhysicalMaterial({ color: 0x102d3a, metalness: 0.45, roughness: 0.1, clearcoat: 1, clearcoatRoughness: 0.08 });
   const leafMap = createLeafTexture(three);

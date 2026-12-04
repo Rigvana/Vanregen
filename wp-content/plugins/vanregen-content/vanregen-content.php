@@ -138,6 +138,30 @@ function vanregen_register_content_types() {
         'supports' => array('title', 'editor', 'excerpt', 'thumbnail', 'custom-fields', 'revisions'),
     ));
 
+    register_post_type('vr_network_logo', array(
+        'labels' => array(
+            'name' => __('Clients & Partners', 'vanregen-content'),
+            'singular_name' => __('Client or Partner', 'vanregen-content'),
+            'menu_name' => __('Clients & Partners', 'vanregen-content'),
+            'add_new' => __('Add New', 'vanregen-content'),
+            'add_new_item' => __('Add Client or Partner', 'vanregen-content'),
+            'edit_item' => __('Edit Client or Partner', 'vanregen-content'),
+            'all_items' => __('All Clients & Partners', 'vanregen-content'),
+            'search_items' => __('Search Clients & Partners', 'vanregen-content'),
+        ),
+        'public' => false,
+        'show_ui' => true,
+        'show_in_menu' => true,
+        'show_in_rest' => true,
+        'rest_base' => 'clients-partners',
+        'exclude_from_search' => true,
+        'publicly_queryable' => false,
+        'has_archive' => false,
+        'rewrite' => false,
+        'menu_icon' => 'dashicons-networking',
+        'supports' => array('title', 'thumbnail', 'custom-fields', 'page-attributes'),
+    ));
+
     register_post_type('vanregen_inquiry', array(
         'labels' => array(
             'name' => __('Website Inquiries', 'vanregen-content'),
@@ -161,6 +185,148 @@ function vanregen_register_content_types() {
     ));
 }
 add_action('init', 'vanregen_register_content_types');
+
+function vanregen_sanitize_network_type($value) {
+    $value = sanitize_key($value);
+    return in_array($value, array('client', 'partner', 'both'), true) ? $value : 'client';
+}
+
+function vanregen_sanitize_visibility($value) {
+    return rest_sanitize_boolean($value) ? '1' : '0';
+}
+
+function vanregen_sanitize_network_service_ids($value) {
+    if (!is_array($value)) {
+        return array();
+    }
+
+    return array_values(array_unique(array_filter(array_map('absint', $value))));
+}
+
+function vanregen_network_logo_metabox($post) {
+    wp_nonce_field('vanregen_save_network_logo', 'vanregen_network_logo_nonce');
+
+    $type = vanregen_sanitize_network_type(get_post_meta($post->ID, 'vanregen_network_type', true));
+    $url = esc_url(get_post_meta($post->ID, 'vanregen_network_url', true));
+    $selected_services = vanregen_sanitize_network_service_ids(get_post_meta($post->ID, 'vanregen_network_service_ids', true));
+    $services = get_posts(array(
+        'post_type' => 'services',
+        'post_status' => array('publish', 'draft', 'private'),
+        'posts_per_page' => -1,
+        'orderby' => 'menu_order title',
+        'order' => 'ASC',
+    ));
+
+    echo '<p><strong>' . esc_html__('Type', 'vanregen-content') . '</strong></p>';
+    echo '<p><label><select class="widefat" name="vanregen_network_type">';
+    foreach (array(
+        'client' => __('Client', 'vanregen-content'),
+        'partner' => __('Partner', 'vanregen-content'),
+        'both' => __('Client and partner', 'vanregen-content'),
+    ) as $value => $label) {
+        echo '<option value="' . esc_attr($value) . '"' . selected($type, $value, false) . '>' . esc_html($label) . '</option>';
+    }
+    echo '</select></label></p>';
+    echo '<p><label for="vanregen_network_url"><strong>' . esc_html__('Website URL', 'vanregen-content') . '</strong></label>';
+    echo '<input class="widefat" type="url" id="vanregen_network_url" name="vanregen_network_url" value="' . esc_attr($url) . '" placeholder="https://example.com"></p>';
+    echo '<p><strong>' . esc_html__('Show on service pages', 'vanregen-content') . '</strong><br>';
+    echo '<span class="description">' . esc_html__('Choose the service pages where this client logo should appear. Partners also appear automatically on Social Impact.', 'vanregen-content') . '</span></p>';
+
+    if ($services) {
+        echo '<fieldset>';
+        foreach ($services as $service) {
+            echo '<p><label><input type="checkbox" name="vanregen_network_service_ids[]" value="' . esc_attr($service->ID) . '"' . checked(in_array((int) $service->ID, $selected_services, true), true, false) . '> ' . esc_html($service->post_title) . '</label></p>';
+        }
+        echo '</fieldset>';
+    } else {
+        echo '<p>' . esc_html__('No services are available yet.', 'vanregen-content') . '</p>';
+    }
+    echo '<p class="description">' . esc_html__('Set the Featured Image to upload or choose the logo. A transparent PNG or SVG is recommended.', 'vanregen-content') . '</p>';
+}
+
+function vanregen_add_network_logo_metabox() {
+    add_meta_box(
+        'vanregen-network-logo-details',
+        __('Logo Details & Display Locations', 'vanregen-content'),
+        'vanregen_network_logo_metabox',
+        'vr_network_logo',
+        'normal',
+        'high'
+    );
+}
+add_action('add_meta_boxes_vr_network_logo', 'vanregen_add_network_logo_metabox');
+
+function vanregen_save_network_logo($post_id) {
+    if (!isset($_POST['vanregen_network_logo_nonce']) || !wp_verify_nonce(sanitize_text_field(wp_unslash($_POST['vanregen_network_logo_nonce'])), 'vanregen_save_network_logo')) {
+        return;
+    }
+    if (defined('DOING_AUTOSAVE') && DOING_AUTOSAVE) {
+        return;
+    }
+    if (wp_is_post_revision($post_id) || !current_user_can('edit_post', $post_id)) {
+        return;
+    }
+
+    $type = isset($_POST['vanregen_network_type']) ? vanregen_sanitize_network_type(wp_unslash($_POST['vanregen_network_type'])) : 'client';
+    $url = isset($_POST['vanregen_network_url']) ? esc_url_raw(wp_unslash($_POST['vanregen_network_url'])) : '';
+    $service_ids = isset($_POST['vanregen_network_service_ids']) && is_array($_POST['vanregen_network_service_ids'])
+        ? vanregen_sanitize_network_service_ids(wp_unslash($_POST['vanregen_network_service_ids']))
+        : array();
+
+    update_post_meta($post_id, 'vanregen_network_type', $type);
+    update_post_meta($post_id, 'vanregen_network_url', $url);
+    update_post_meta($post_id, 'vanregen_network_service_ids', $service_ids);
+}
+add_action('save_post_vr_network_logo', 'vanregen_save_network_logo');
+
+function vanregen_network_logo_admin_columns($columns) {
+    $columns = array(
+        'cb' => $columns['cb'] ?? '',
+        'thumbnail' => __('Logo', 'vanregen-content'),
+        'title' => $columns['title'] ?? __('Name', 'vanregen-content'),
+        'network_type' => __('Type', 'vanregen-content'),
+        'network_services' => __('Service pages', 'vanregen-content'),
+        'network_url' => __('Website', 'vanregen-content'),
+        'date' => $columns['date'] ?? __('Date', 'vanregen-content'),
+    );
+    return $columns;
+}
+add_filter('manage_vr_network_logo_posts_columns', 'vanregen_network_logo_admin_columns');
+
+function vanregen_network_logo_admin_column($column, $post_id) {
+    if ($column === 'thumbnail') {
+        if (has_post_thumbnail($post_id)) {
+            echo get_the_post_thumbnail($post_id, array(72, 44), array('style' => 'width:72px;height:44px;object-fit:contain;'));
+        } else {
+            echo '&mdash;';
+        }
+        return;
+    }
+
+    if ($column === 'network_type') {
+        $labels = array('client' => __('Client', 'vanregen-content'), 'partner' => __('Partner', 'vanregen-content'), 'both' => __('Client + Partner', 'vanregen-content'));
+        $type = vanregen_sanitize_network_type(get_post_meta($post_id, 'vanregen_network_type', true));
+        echo esc_html($labels[$type]);
+        return;
+    }
+
+    if ($column === 'network_services') {
+        $ids = vanregen_sanitize_network_service_ids(get_post_meta($post_id, 'vanregen_network_service_ids', true));
+        if (!$ids) {
+            echo '&mdash;';
+            return;
+        }
+        $services = array_filter(array_map('get_the_title', $ids));
+        echo esc_html(implode(', ', $services));
+        return;
+    }
+
+    if ($column === 'network_url') {
+        $url = esc_url(get_post_meta($post_id, 'vanregen_network_url', true));
+        echo $url ? '<a href="' . $url . '" target="_blank" rel="noopener">' . esc_html(wp_parse_url($url, PHP_URL_HOST)) . '</a>' : '&mdash;';
+    }
+}
+add_action('manage_vr_network_logo_posts_custom_column', 'vanregen_network_logo_admin_column', 10, 2);
 
 function vanregen_inquiry_admin_columns($columns) {
     $date_column = $columns['date'] ?? __('Date', 'vanregen-content');
@@ -524,21 +690,21 @@ function vanregen_page_copy_defaults() {
         'vanregen_global_brand_tagline' => 'RESPONSIBLE RESOURCE RECOVERY',
         'vanregen_global_topline_descriptor' => 'RESOURCE RECOVERY / INDUSTRIAL SERVICES',
         'vanregen_global_topline_cta' => 'Start a conversation',
-        'vanregen_global_footer_statement' => "Resource recovery for a world\nthat keeps moving.",
+        'vanregen_global_footer_statement' => "Responsible resource recovery.\nEnterprise confidence.",
         'vanregen_global_footer_cta' => 'Start a conversation',
         'vanregen_global_footer_note' => '',
         'vanregen_global_footer_credit' => 'Website By Money Way Digital Marketing Solutions',
-        'vanregen_home_hero_eyebrow' => 'BUILDING A SUSTAINABLE DIGITAL FUTURE',
-        'vanregen_home_hero_heading' => 'NOT THE END.',
-        'vanregen_home_hero_tagline' => 'A NEW BEGINNING.',
-        'vanregen_home_hero_summary' => 'Transforming electronic waste into valuable resources through responsible recycling, secure disposal, and sustainable technology solutions.',
+        'vanregen_home_hero_eyebrow' => 'CORPORATE PROFILE / 2026',
+        'vanregen_home_hero_heading' => 'Responsible recycling.',
+        'vanregen_home_hero_tagline' => 'Enterprise confidence.',
+        'vanregen_home_hero_summary' => 'Secure IT asset disposition, compliant e-waste processing and traceable circular outcomes.',
         'vanregen_home_hero_trust' => 'Responsible Recycling | Secure Data Destruction | Circular Economy',
         'vanregen_home_intro_eyebrow' => 'WHAT WE DO',
         'vanregen_home_intro_heading' => "Making the next use\npart of the plan.",
         'vanregen_home_intro_body' => 'We help businesses think differently about end-of-life assets and industrial materials. From careful collection to considered dismantling, every project starts with understanding what needs to move forward.',
         'vanregen_home_intro_link' => 'Get to know us',
         'vanregen_home_intro_stamp' => "BUILT FOR\nWHAT COMES NEXT",
-        'vanregen_home_primary_link' => 'Explore Our Solutions',
+        'vanregen_home_primary_link' => 'Explore Our Services',
         'vanregen_home_secondary_link' => 'Schedule a Pickup',
         'vanregen_home_services_eyebrow' => 'OUR CAPABILITIES',
         'vanregen_home_services_heading' => "Different materials.\nOne considered approach.",
@@ -559,6 +725,12 @@ function vanregen_page_copy_defaults() {
         'vanregen_home_cta_heading' => "Every project starts\nwith a better question.",
         'vanregen_home_cta_button' => 'Talk to our team',
         'vanregen_services_heading' => 'Explore our capabilities',
+        'vanregen_social_impact_eyebrow' => 'SOCIAL IMPACT INITIATIVE',
+        'vanregen_social_impact_hero_heading' => 'Empowering Children Through Technology.',
+        'vanregen_social_impact_hero_summary' => 'Giving underprivileged children access to digital education, technology and opportunities for a brighter tomorrow.',
+        'vanregen_social_impact_heading' => 'Every Contribution Creates Possibilities.',
+        'vanregen_social_impact_explore_label' => 'Explore Our Initiatives',
+        'vanregen_social_impact_partner_label' => 'Become a Partner',
         'vanregen_sustainability_heading' => 'Model an illustrative equivalent',
         'vanregen_sustainability_description' => 'Model illustrative material recovery and emissions equivalents from collected electronic waste. Results are not measured environmental outcomes.',
         'vanregen_sustainability_processed_kg' => '',
@@ -662,6 +834,14 @@ function vanregen_page_copy_fields($slug) {
             'vanregen_sustainability_scenario_base_multiplier' => __('Illustrative scenario multiplier', 'vanregen-content'),
             'vanregen_sustainability_scenario_optimistic_multiplier' => __('Optimistic scenario multiplier', 'vanregen-content'),
             'vanregen_sustainability_factor_note' => __('Calculation assumptions and disclaimer', 'vanregen-content'),
+        ),
+        'social-impact' => array(
+            'vanregen_social_impact_eyebrow' => __('Hero eyebrow', 'vanregen-content'),
+            'vanregen_social_impact_hero_heading' => __('Hero heading', 'vanregen-content'),
+            'vanregen_social_impact_hero_summary' => __('Hero summary', 'vanregen-content'),
+            'vanregen_social_impact_heading' => __('Impact section heading', 'vanregen-content'),
+            'vanregen_social_impact_explore_label' => __('Explore initiatives button label', 'vanregen-content'),
+            'vanregen_social_impact_partner_label' => __('Become a partner button label', 'vanregen-content'),
         ),
         'projects' => array(
             'vanregen_projects_empty_heading' => __('Projects heading', 'vanregen-content'),
@@ -1229,12 +1409,77 @@ function vanregen_register_page_copy_meta() {
         'auth_callback' => 'vanregen_can_edit_page_copy_meta',
     ));
 
+    register_post_meta('services', 'vanregen_show_client_carousel', array(
+        'type' => 'string',
+        'single' => true,
+        'show_in_rest' => true,
+        'default' => '1',
+        'sanitize_callback' => 'vanregen_sanitize_visibility',
+        'auth_callback' => 'vanregen_can_edit_page_copy_meta',
+    ));
+
+    register_post_meta('page', 'vanregen_show_partner_carousel', array(
+        'type' => 'string',
+        'single' => true,
+        'show_in_rest' => true,
+        'default' => '1',
+        'sanitize_callback' => 'vanregen_sanitize_visibility',
+        'auth_callback' => 'vanregen_can_edit_page_copy_meta',
+    ));
+
+    register_post_meta('vr_network_logo', 'vanregen_network_type', array(
+        'type' => 'string',
+        'single' => true,
+        'show_in_rest' => true,
+        'default' => 'client',
+        'sanitize_callback' => 'vanregen_sanitize_network_type',
+        'auth_callback' => 'vanregen_can_edit_page_copy_meta',
+    ));
+
+    register_post_meta('vr_network_logo', 'vanregen_network_url', array(
+        'type' => 'string',
+        'single' => true,
+        'show_in_rest' => true,
+        'default' => '',
+        'sanitize_callback' => 'esc_url_raw',
+        'auth_callback' => 'vanregen_can_edit_page_copy_meta',
+    ));
+
+    register_post_meta('vr_network_logo', 'vanregen_network_service_ids', array(
+        'type' => 'array',
+        'single' => true,
+        'show_in_rest' => array('schema' => array('type' => 'array', 'items' => array('type' => 'integer'))),
+        'default' => array(),
+        'sanitize_callback' => 'vanregen_sanitize_network_service_ids',
+        'auth_callback' => 'vanregen_can_edit_page_copy_meta',
+    ));
+
     register_post_meta('page', 'vanregen_projects_gallery', array(
         'type' => 'array',
         'single' => true,
         'show_in_rest' => array('schema' => array('type' => 'array', 'items' => array('type' => 'string'))),
         'default' => array(),
         'sanitize_callback' => 'vanregen_sanitize_project_gallery',
+        'auth_callback' => 'vanregen_can_edit_page_copy_meta',
+    ));
+
+    register_post_meta('page', 'vanregen_impact_metrics', array(
+        'type' => 'array',
+        'single' => true,
+        'show_in_rest' => array('schema' => array(
+            'type' => 'array',
+            'items' => array(
+                'type' => 'object',
+                'properties' => array(
+                    'label' => array('type' => 'string'),
+                    'value' => array('type' => 'string'),
+                    'description' => array('type' => 'string'),
+                    'icon' => array('type' => 'string'),
+                ),
+            ),
+        )),
+        'default' => array(),
+        'sanitize_callback' => 'vanregen_sanitize_impact_metrics',
         'auth_callback' => 'vanregen_can_edit_page_copy_meta',
     ));
 
@@ -1279,7 +1524,7 @@ function vanregen_register_page_copy_meta() {
         ));
     }
 }
-add_action('init', 'vanregen_register_page_copy_meta', 5);
+add_action('init', 'vanregen_register_page_copy_meta', 20);
 
 function vanregen_seed_page_copy_meta() {
     $copy_meta_version = '19';
@@ -1341,7 +1586,7 @@ function vanregen_seed_page_copy_meta() {
 add_action('init', 'vanregen_seed_page_copy_meta', 20);
 
 function vanregen_migrate_home_hero_copy() {
-    if (get_option('vanregen_home_hero_copy_migration') === '1') {
+    if (get_option('vanregen_home_hero_copy_migration') === '3') {
         return;
     }
 
@@ -1352,15 +1597,45 @@ function vanregen_migrate_home_hero_copy() {
 
     $defaults = vanregen_page_copy_defaults();
     foreach (array(
-        'vanregen_home_hero_heading' => 'Give Your E-Waste a',
-        'vanregen_home_hero_tagline' => 'Second Life.',
-    ) as $key => $legacy_value) {
-        if (get_post_meta($front_page_id, $key, true) === $legacy_value) {
+        'vanregen_home_hero_eyebrow',
+        'vanregen_home_hero_heading',
+        'vanregen_home_hero_tagline',
+        'vanregen_home_hero_summary',
+        'vanregen_home_primary_link',
+    ) as $key) {
+        $existing_value = (string) get_post_meta($front_page_id, $key, true);
+        if ($existing_value === '' || in_array($existing_value, array(
+            'BUILDING A SUSTAINABLE DIGITAL FUTURE',
+            'NOT THE END.',
+            'A NEW BEGINNING.',
+            'Transforming electronic waste into valuable resources through responsible recycling, secure disposal, and sustainable technology solutions.',
+            'Give Your E-Waste a',
+            'Second Life.',
+            'Explore Our Solutions',
+        ), true)) {
             update_post_meta($front_page_id, $key, $defaults[$key]);
         }
     }
 
-    update_option('vanregen_home_hero_copy_migration', '1', false);
+    update_post_meta($front_page_id, 'vanregen_home_intro_heading', "A focused partner\nfor enterprise e-waste");
+    update_post_meta($front_page_id, 'vanregen_home_intro_body', 'Van ReGen Private Limited provides secure IT asset disposition and regulated e-waste processing supported by asset reconciliation, controlled handling, data sanitisation or destruction, material recovery, and documented closure.');
+    update_post_meta($front_page_id, 'vanregen_home_services_heading', "Services built around\nasset accountability");
+    update_post_meta($front_page_id, 'vanregen_home_impact_heading', "Measured capacity.\nAccountable operations.");
+    update_post_meta($front_page_id, 'vanregen_home_impact_body', 'The corporate profile reports 20,000 MT approved annual e-waste recycling capacity, an 80,000 sq ft Patas facility footprint, and 12+ years of combined leadership and operating experience.');
+    update_post_meta($front_page_id, 'vanregen_home_impact_link', 'About Van Regen');
+    update_post_meta($front_page_id, 'vanregen_global_footer_statement', "Responsible resource recovery.\nEnterprise confidence.");
+    update_post_meta($front_page_id, 'vanregen_global_brand_tagline', 'RESPONSIBLE RESOURCE RECOVERY');
+    update_post_meta($front_page_id, 'vanregen_global_topline_descriptor', 'E-WASTE RECYCLING / IT ASSET DISPOSITION');
+    update_post_meta($front_page_id, 'vanregen_home_intro_eyebrow', '01 / COMPANY INTRODUCTION');
+    update_post_meta($front_page_id, 'vanregen_home_services_eyebrow', '02 / SOLUTIONS');
+    update_post_meta($front_page_id, 'vanregen_home_services_link', 'View all services');
+    update_post_meta($front_page_id, 'vanregen_home_project_eyebrow', 'FACILITY & OPERATIONS');
+    update_post_meta($front_page_id, 'vanregen_home_project_heading', "Accountable handling.\nDocumented closure.");
+    update_post_meta($front_page_id, 'vanregen_home_project_link', 'View projects');
+    update_post_meta($front_page_id, 'vanregen_home_cta_eyebrow', 'GET IN TOUCH');
+    update_post_meta($front_page_id, 'vanregen_home_cta_heading', 'Plan the next step for your assets.');
+    update_post_meta($front_page_id, 'vanregen_home_cta_button', 'Request a quote');
+    update_option('vanregen_home_hero_copy_migration', '3', false);
 }
 add_action('init', 'vanregen_migrate_home_hero_copy', 22);
 
@@ -1531,6 +1806,9 @@ function vanregen_render_service_products_meta_box($post) {
     }
 
     wp_nonce_field('vanregen_save_service_products', 'vanregen_service_products_nonce');
+    $show_client_carousel = get_post_meta($post->ID, 'vanregen_show_client_carousel', true);
+    $show_client_carousel = $show_client_carousel === '' || vanregen_sanitize_visibility($show_client_carousel) === '1';
+    echo '<p><label><input type="checkbox" name="vanregen_show_client_carousel" value="1"' . checked($show_client_carousel, true, false) . '> ' . esc_html__('Show assigned client logos on this service page', 'vanregen-content') . '</label></p>';
     echo '<p>' . esc_html__('Add the products or assets customers can select for this service. The order here is the order shown in the quote form.', 'vanregen-content') . '</p>';
     echo '<div id="vanregen-service-products-list">';
     foreach ($products as $index => $product) {
@@ -1591,12 +1869,15 @@ function vanregen_save_service_products_meta($post_id) {
     if (!current_user_can('edit_post', $post_id) || get_post_type($post_id) !== 'services') {
         return;
     }
-    if (!isset($_POST['vanregen_service_products'])) {
-        return;
-    }
-
-    $products = vanregen_sanitize_service_products(wp_unslash($_POST['vanregen_service_products']));
+    $products = isset($_POST['vanregen_service_products'])
+        ? vanregen_sanitize_service_products(wp_unslash($_POST['vanregen_service_products']))
+        : array();
     update_post_meta($post_id, 'vanregen_service_products', $products);
+    update_post_meta(
+        $post_id,
+        'vanregen_show_client_carousel',
+        isset($_POST['vanregen_show_client_carousel']) ? '1' : '0'
+    );
 }
 add_action('save_post_services', 'vanregen_save_service_products_meta');
 
@@ -1672,8 +1953,22 @@ jQuery(function ($) {
     $(document).on('click', '.vanregen-add-gallery-photo', function (event) {
         event.preventDefault();
         const button = $(this);
-        const input = $('#' + button.data('target'));
-        const preview = $('#' + button.data('preview'));
+        const targetId = button.data('target');
+        const previewId = button.data('preview');
+        
+        if (!targetId || !previewId) {
+            console.error('Missing data attributes for photo upload button');
+            return;
+        }
+        
+        const input = $('#' + targetId);
+        const preview = $('#' + previewId);
+        
+        if (input.length === 0 || preview.length === 0) {
+            console.error('Could not find input or preview elements', { targetId, previewId });
+            return;
+        }
+        
         const frame = wp.media({
             title: button.data('title'),
             library: { type: 'image' },
@@ -1682,49 +1977,160 @@ jQuery(function ($) {
         });
         frame.on('select', function () {
             let existing = [];
-            try { existing = JSON.parse(input.val() || '[]'); } catch {}
+            try { 
+                existing = JSON.parse(input.val() || '[]'); 
+            } catch (e) {
+                console.error('Error parsing existing gallery data:', e);
+                existing = [];
+            }
+            
+            if (!Array.isArray(existing)) {
+                existing = [];
+            }
+            
             const selected = frame.state().get('selection').toJSON().map(function (attachment) {
                 return { type: 'photo', url: attachment.url, alt: attachment.alt || '' };
             });
             const items = existing.concat(selected);
             input.val(JSON.stringify(items));
             vanregen_update_hero_gallery_preview(preview, items);
+            
+            // Trigger change event for form detection
+            input.trigger('change');
+        });
+        frame.open();
+    });
+    $(document).on('click', '.vanregen-add-gallery-video-file', function (event) {
+        event.preventDefault();
+        const button = $(this);
+        const targetId = button.data('target');
+        const previewId = button.data('preview');
+        if (!targetId || !previewId) return;
+
+        const input = $('#' + targetId);
+        const preview = $('#' + previewId);
+        if (input.length === 0 || preview.length === 0) return;
+
+        const frame = wp.media({
+            title: button.data('title'),
+            library: { type: 'video' },
+            button: { text: button.data('button') },
+            multiple: true,
+        });
+        frame.on('select', function () {
+            let existing = [];
+            try {
+                existing = JSON.parse(input.val() || '[]');
+            } catch (e) {
+                existing = [];
+            }
+            if (!Array.isArray(existing)) existing = [];
+
+            const selected = frame.state().get('selection').toJSON().map(function (attachment) {
+                return { type: 'video', url: attachment.url, alt: attachment.title || '' };
+            });
+            const items = existing.concat(selected);
+            input.val(JSON.stringify(items));
+            vanregen_update_hero_gallery_preview(preview, items);
+            input.trigger('change');
         });
         frame.open();
     });
     $(document).on('click', '.vanregen-add-gallery-video', function (event) {
         event.preventDefault();
         const button = $(this);
-        const input = $('#' + button.data('target'));
-        const preview = $('#' + button.data('preview'));
+        const targetId = button.data('target');
+        const previewId = button.data('preview');
+        
+        if (!targetId || !previewId) {
+            console.error('Missing data attributes for video upload button');
+            return;
+        }
+        
+        const input = $('#' + targetId);
+        const preview = $('#' + previewId);
+        
+        if (input.length === 0 || preview.length === 0) {
+            console.error('Could not find input or preview elements', { targetId, previewId });
+            return;
+        }
+        
         const videoUrl = prompt('Enter video URL (YouTube, Vimeo, or direct MP4):');
         if (videoUrl && videoUrl.trim()) {
             let existing = [];
-            try { existing = JSON.parse(input.val() || '[]'); } catch {}
-            existing.push({ type: 'video', url: videoUrl.trim(), alt: '' });
+            try { 
+                existing = JSON.parse(input.val() || '[]'); 
+            } catch (e) {
+                console.error('Error parsing existing gallery data:', e);
+                existing = [];
+            }
+            
+            if (!Array.isArray(existing)) {
+                existing = [];
+            }
+            const urls = videoUrl.split(/[\n,]+/).map(function (url) { return url.trim(); }).filter(Boolean);
+            urls.forEach(function (url) {
+                existing.push({ type: 'video', url: url, alt: '' });
+            });
             input.val(JSON.stringify(existing));
             vanregen_update_hero_gallery_preview(preview, existing);
+            
+            // Trigger change event for form detection
+            input.trigger('change');
         }
     });
     $(document).on('click', '.vanregen-remove-gallery-item', function (event) {
         event.preventDefault();
         const button = $(this);
-        const preview = button.closest('div').parent();
+        const container = button.closest('.vanregen-gallery-item');
+        const preview = container.parent();
         const indexToRemove = parseInt(button.data('index'), 10);
         const input = preview.siblings('input[type="hidden"]');
+        
+        if (input.length === 0) {
+            console.error('Could not find input element');
+            return;
+        }
+        
         let items = [];
-        try { items = JSON.parse(input.val() || '[]'); } catch {}
+        try { 
+            items = JSON.parse(input.val() || '[]'); 
+        } catch (e) {
+            console.error('Error parsing gallery data:', e);
+            return;
+        }
+        
+        if (!Array.isArray(items)) {
+            items = [];
+        }
+        
         items.splice(indexToRemove, 1);
         input.val(JSON.stringify(items));
         vanregen_update_hero_gallery_preview(preview, items);
+        input.trigger('change');
     });
     $(document).on('click', '.vanregen-clear-social-impact-gallery', function (event) {
         event.preventDefault();
         const button = $(this);
-        const input = $('#' + button.data('target'));
-        const preview = $('#' + button.data('preview'));
+        const targetId = button.data('target');
+        const previewId = button.data('preview');
+        
+        if (!targetId || !previewId) {
+            console.error('Missing data attributes for clear button');
+            return;
+        }
+        
+        const input = $('#' + targetId);
+        const preview = $('#' + previewId);
+        
+        if (input.length === 0 || preview.length === 0) {
+            console.error('Could not find input or preview elements', { targetId, previewId });
+            return;
+        }
+        
         input.val('[]');
         preview.empty();
+        input.trigger('change');
     });
     function vanregen_update_hero_gallery_preview(preview, items) {
         preview.empty();
@@ -1849,6 +2255,164 @@ function vanregen_save_projects_page_gallery($post_id) {
 }
 add_action('save_post_page', 'vanregen_save_projects_page_gallery');
 
+function vanregen_add_social_impact_meta_boxes($post) {
+    if ($post->post_name !== 'social-impact') {
+        return;
+    }
+    add_meta_box(
+        'vanregen-social-impact-metrics',
+        __('Impact Metrics', 'vanregen-content'),
+        'vanregen_render_social_impact_metrics_box',
+        'page',
+        'normal',
+        'high'
+    );
+}
+add_action('add_meta_boxes_page', 'vanregen_add_social_impact_meta_boxes');
+
+function vanregen_render_social_impact_metrics_box($post) {
+    wp_nonce_field('vanregen_save_social_impact_metrics', 'vanregen_social_impact_metrics_nonce');
+
+    $show_partner_carousel = get_post_meta($post->ID, 'vanregen_show_partner_carousel', true);
+    $show_partner_carousel = $show_partner_carousel === '' || vanregen_sanitize_visibility($show_partner_carousel) === '1';
+    echo '<p><label><input type="checkbox" name="vanregen_show_partner_carousel" value="1"' . checked($show_partner_carousel, true, false) . '> <strong>' . esc_html__('Show partner logo carousel on the Social Impact page', 'vanregen-content') . '</strong></label></p>';
+    echo '<p class="description">' . esc_html__('Logos are managed from Clients & Partners. Hide the carousel here without deleting the partner records.', 'vanregen-content') . '</p>';
+    
+    $metrics = get_post_meta($post->ID, 'vanregen_impact_metrics', true);
+    if (is_string($metrics)) {
+        $decoded_metrics = json_decode($metrics, true);
+        $metrics = is_array($decoded_metrics) ? $decoded_metrics : array();
+    }
+    $metrics = is_array($metrics) ? vanregen_sanitize_impact_metrics($metrics) : array();
+    
+    // Default metrics if none exist
+    $default_metrics = array(
+        array('label' => 'Children Supported', 'value' => '', 'description' => 'Children receiving access to digital learning, guided technology education and safe opportunities to build confidence, creativity and future-ready skills.', 'icon' => 'users'),
+        array('label' => 'Devices Refurbished', 'value' => '', 'description' => 'Eligible electronic devices collected, securely tested and responsibly refurbished before being placed with schools and community learning initiatives.', 'icon' => 'hard-drive'),
+        array('label' => 'Schools Reached', 'value' => '', 'description' => 'Schools supported through refurbished technology, digital learning resources, responsible e-waste awareness and practical community partnerships.', 'icon' => 'book'),
+        array('label' => 'Community Programs', 'value' => '', 'description' => 'Community-led programs promoting technology access, inclusive participation, environmental awareness and responsible recycling practices.', 'icon' => 'target'),
+    );
+    
+    if (empty($metrics)) {
+        $metrics = $default_metrics;
+    }
+    ?>
+    <div style="padding: 20px; background: #f9f9f9; border-radius: 4px;">
+        <p class="description"><?php _e('Manage the impact metrics displayed on the Social Impact page. Each metric shows a number, label, and optional description.', 'vanregen-content'); ?></p>
+        
+        <input type="hidden" id="vanregen_impact_metrics" name="vanregen_impact_metrics" value='<?php echo esc_attr(json_encode($metrics)); ?>'>
+        
+        <div id="vanregen-impact-metrics-container" style="display: grid; gap: 20px; margin-top: 20px;">
+            <?php foreach ($metrics as $index => $metric): ?>
+                <div class="vanregen-metric-item" data-index="<?php echo $index; ?>" style="border: 1px solid #ddd; padding: 15px; border-radius: 4px; background: white;">
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-bottom: 10px;">
+                        <div>
+                            <label><strong><?php _e('Label', 'vanregen-content'); ?></strong></label><br>
+                            <input type="text" class="metric-label vanregen-metric-field" value="<?php echo esc_attr($metric['label'] ?? ''); ?>" style="width: 100%; padding: 8px; border: 1px solid #ccc; border-radius: 4px;">
+                        </div>
+                        <div>
+                            <label><strong><?php _e('Value (e.g., 1000+)', 'vanregen-content'); ?></strong></label><br>
+                            <input type="text" class="metric-value vanregen-metric-field" value="<?php echo esc_attr($metric['value'] ?? ''); ?>" style="width: 100%; padding: 8px; border: 1px solid #ccc; border-radius: 4px;">
+                        </div>
+                    </div>
+                    <div style="margin-bottom: 10px;">
+                        <label><strong><?php _e('Description (shown after clicking the metric)', 'vanregen-content'); ?></strong></label><br>
+                        <textarea class="metric-description vanregen-metric-field" style="width: 100%; padding: 8px; border: 1px solid #ccc; border-radius: 4px; min-height: 60px;"><?php echo esc_textarea($metric['description'] ?? ''); ?></textarea>
+                    </div>
+                </div>
+            <?php endforeach; ?>
+        </div>
+        
+        <div style="margin-top: 15px; color: #666; font-size: 12px;">
+            <?php echo sprintf(__('%d metrics configured', 'vanregen-content'), count($metrics)); ?>
+        </div>
+    </div>
+
+    <script type="text/javascript">
+    (function($) {
+        function vanregen_update_metrics_input() {
+            var metrics = [];
+            $('.vanregen-metric-item').each(function(index) {
+                metrics.push({
+                    label: $(this).find('.metric-label').val(),
+                    value: $(this).find('.metric-value').val(),
+                    description: $(this).find('.metric-description').val(),
+                    icon: 'chart'
+                });
+            });
+            $('#vanregen_impact_metrics').val(JSON.stringify(metrics));
+            $('#vanregen_impact_metrics').trigger('change');
+        }
+
+        $(document).on('change', '.vanregen-metric-field', function() {
+            vanregen_update_metrics_input();
+        });
+
+        $(document).on('input', '.vanregen-metric-field', function() {
+            vanregen_update_metrics_input();
+        });
+    })(jQuery);
+    </script>
+    <?php
+}
+
+function vanregen_save_social_impact_metrics($post_id) {
+    if (defined('DOING_AUTOSAVE') && DOING_AUTOSAVE) return;
+    if (!isset($_POST['vanregen_social_impact_metrics_nonce']) || !wp_verify_nonce(sanitize_text_field(wp_unslash($_POST['vanregen_social_impact_metrics_nonce'])), 'vanregen_save_social_impact_metrics')) return;
+    if (!current_user_can('edit_post', $post_id) || get_post_type($post_id) !== 'page' || get_post_field('post_name', $post_id) !== 'social-impact') return;
+
+    update_post_meta(
+        $post_id,
+        'vanregen_show_partner_carousel',
+        isset($_POST['vanregen_show_partner_carousel']) ? '1' : '0'
+    );
+
+    if (isset($_POST['vanregen_impact_metrics'])) {
+        $submitted = is_scalar($_POST['vanregen_impact_metrics']) ? wp_unslash($_POST['vanregen_impact_metrics']) : '[]';
+        update_post_meta($post_id, 'vanregen_impact_metrics', vanregen_sanitize_impact_metrics($submitted));
+    }
+}
+add_action('save_post_page', 'vanregen_save_social_impact_metrics');
+
+function vanregen_sanitize_impact_metrics($value) {
+    if (empty($value)) {
+        return array();
+    }
+
+    if (is_string($value)) {
+        $value = json_decode($value, true);
+    }
+
+    if (!is_array($value)) {
+        return array();
+    }
+
+    $sanitized = array();
+    $default_descriptions = array(
+        'Children Supported' => 'Children receiving access to digital learning, guided technology education and safe opportunities to build confidence, creativity and future-ready skills.',
+        'Devices Refurbished' => 'Eligible electronic devices collected, securely tested and responsibly refurbished before being placed with schools and community learning initiatives.',
+        'Schools Reached' => 'Schools supported through refurbished technology, digital learning resources, responsible e-waste awareness and practical community partnerships.',
+        'Community Programs' => 'Community-led programs promoting technology access, inclusive participation, environmental awareness and responsible recycling practices.',
+    );
+    foreach ($value as $item) {
+        if (!is_array($item)) continue;
+
+        $label = sanitize_text_field($item['label'] ?? '');
+        $description = wp_kses_post($item['description'] ?? '');
+        if ($description === '' && isset($default_descriptions[$label])) {
+            $description = $default_descriptions[$label];
+        }
+        $sanitized[] = array(
+            'label' => $label,
+            'value' => sanitize_text_field($item['value'] ?? ''),
+            'description' => $description,
+            'icon' => sanitize_text_field($item['icon'] ?? 'chart')
+        );
+    }
+
+    return array_values($sanitized);
+}
+
 function vanregen_add_social_impact_hero_gallery_box($post) {
     if ($post->post_name !== 'social-impact') {
         return;
@@ -1865,6 +2429,7 @@ function vanregen_render_social_impact_hero_gallery_box($post) {
     echo '<input type="hidden" id="vanregen_hero_gallery" name="vanregen_hero_gallery" value="' . esc_attr(wp_json_encode($gallery)) . '">';
     echo '<div id="vanregen-social-impact-hero-gallery-toolbar" style="margin-bottom: 15px;">';
     echo '<button type="button" class="button button-primary vanregen-add-gallery-photo" data-target="vanregen_hero_gallery" data-preview="vanregen-social-impact-hero-gallery-preview" data-title="' . esc_attr__('Choose gallery photos', 'vanregen-content') . '" data-button="' . esc_attr__('Add selected photos', 'vanregen-content') . '">' . esc_html__('Add photos', 'vanregen-content') . '</button> ';
+    echo '<button type="button" class="button button-primary vanregen-add-gallery-video-file" data-target="vanregen_hero_gallery" data-preview="vanregen-social-impact-hero-gallery-preview" data-title="' . esc_attr__('Choose gallery videos', 'vanregen-content') . '" data-button="' . esc_attr__('Add selected videos', 'vanregen-content') . '">' . esc_html__('Add videos', 'vanregen-content') . '</button> ';
     echo '<button type="button" class="button vanregen-add-gallery-video" data-target="vanregen_hero_gallery" data-preview="vanregen-social-impact-hero-gallery-preview">' . esc_html__('Add video URL', 'vanregen-content') . '</button> ';
     echo '<button type="button" class="button vanregen-clear-social-impact-gallery" data-target="vanregen_hero_gallery" data-preview="vanregen-social-impact-hero-gallery-preview">' . esc_html__('Clear all', 'vanregen-content') . '</button>';
     echo '</div>';
@@ -2362,6 +2927,27 @@ function vanregen_sync_services_directory_page() {
 }
 add_action('init', 'vanregen_sync_services_directory_page', 27);
 
+function vanregen_sync_rare_earth_service_seo() {
+    $service = get_page_by_path('rare-earth-minerals', OBJECT, 'services');
+    if (!$service) {
+        return;
+    }
+
+    $title = trim((string) get_post_meta($service->ID, 'vanregen_seo_title', true));
+    $description = trim((string) get_post_meta($service->ID, 'vanregen_seo_description', true));
+    if ($title === '') {
+        update_post_meta($service->ID, 'vanregen_seo_title', 'Rare Earth Elements Recovery from E-Waste | VAN REGEN');
+    }
+    if ($description === '') {
+        update_post_meta(
+            $service->ID,
+            'vanregen_seo_description',
+            'Discover rare earth elements in electronic waste and learn how responsible e-waste recycling helps recover valuable materials and conserve natural resources.'
+        );
+    }
+}
+add_action('init', 'vanregen_sync_rare_earth_service_seo', 28);
+
 function vanregen_seed_services() {
     $services = array(
         'epr-documentation' => array('Extended Producer Responsibility (EPR) Documentation', 'Simplifying EPR compliance through organized registration support, records, certificates, reporting and audit preparation.'),
@@ -2691,6 +3277,28 @@ function vanregen_register_inquiry_route() {
     ));
 }
 add_action('rest_api_init', 'vanregen_register_inquiry_route');
+add_action('rest_api_init', 'vanregen_register_impact_metrics_meta');
+
+function vanregen_register_impact_metrics_meta() {
+    register_rest_field('page', 'vanregen_impact_metrics', array(
+        'get_callback' => function($page) {
+            $metrics = get_post_meta($page['id'], 'vanregen_impact_metrics', true);
+            if (is_string($metrics)) {
+                $metrics = json_decode($metrics, true);
+            }
+            return is_array($metrics) ? vanregen_sanitize_impact_metrics($metrics) : array();
+        },
+        'update_callback' => function($value, $page) {
+            if (!is_array($value)) {
+                return;
+            }
+            update_post_meta($page->ID, 'vanregen_impact_metrics', vanregen_sanitize_impact_metrics($value));
+        },
+        'schema' => array(
+            'type' => 'array',
+        ),
+    ));
+}
 
 function vanregen_create_inquiry(WP_REST_Request $request) {
     $data = $request->get_json_params();

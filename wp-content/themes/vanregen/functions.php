@@ -558,10 +558,14 @@ function vanregen_enqueue_assets() {
 
     $entry = $manifest['index.html'];
     foreach (($entry['css'] ?? array()) as $index => $css_file) {
-        wp_enqueue_style('vanregen-app-' . $index, $theme_uri . '/assets/dist/' . $css_file, array(), null);
+        $css_path = $theme_dir . '/assets/dist/' . $css_file;
+        $css_version = file_exists($css_path) ? (string) filemtime($css_path) : null;
+        wp_enqueue_style('vanregen-app-' . $index, $theme_uri . '/assets/dist/' . $css_file, array(), $css_version);
     }
 
-    wp_enqueue_script('vanregen-app', $theme_uri . '/assets/dist/' . $entry['file'], array(), null, true);
+    $script_path = $theme_dir . '/assets/dist/' . $entry['file'];
+    $script_version = file_exists($script_path) ? (string) filemtime($script_path) : null;
+    wp_enqueue_script('vanregen-app', $theme_uri . '/assets/dist/' . $entry['file'], array(), $script_version, true);
     wp_script_add_data('vanregen-app', 'type', 'module');
 
     $page_paths = array(
