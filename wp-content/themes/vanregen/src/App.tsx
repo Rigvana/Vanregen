@@ -65,6 +65,9 @@ type WordPressItem = {
   meta?: Record<string, string | string[]>;
   _embedded?: { 'wp:featuredmedia'?: Array<{ source_url: string; alt_text: string }> };
 };
+type ImpactMetricsResponse = {
+  vanregen_impact_metrics?: unknown;
+};
 type NetworkLogoItem = {
   id: number;
   title: RenderedText;
@@ -1531,7 +1534,7 @@ function App() {
       setActiveImpactMetric(null);
       return;
     }
-    getJson<any>(`wp/v2/pages/${page.id}?_fields=vanregen_impact_metrics`)
+    getJson<ImpactMetricsResponse>(`wp/v2/pages/${page.id}?_fields=vanregen_impact_metrics`)
       .then((response) => {
         const metricsSource = response.vanregen_impact_metrics ?? page.meta?.vanregen_impact_metrics;
         if (metricsSource) {
