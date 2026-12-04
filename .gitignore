@@ -5,6 +5,9 @@
 
 # Never commit local configuration, credentials, uploads, or caches.
 /wp-config.php
+/.env
+/.env.*
+!/.env.example
 /wp-content/debug.log
 /wp-content/cache/
 /wp-content/upgrade/
@@ -13,3 +16,4 @@
 /wp-content/wp-cache-config.php
 /.vscode/
 /*.log
+/deploy/*.zip
