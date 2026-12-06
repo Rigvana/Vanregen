@@ -107,6 +107,7 @@ type SiteConfig = {
   isHome?: boolean;
   siteUrl: string;
   logoUrl?: string;
+  heroMedia?: Record<string, string>;
   pageUrls: Record<string, string>;
   navigation?: NavigationItem[];
   siteCopy?: Record<string, string>;
@@ -1436,6 +1437,7 @@ function App() {
   const [servicePage, setServicePage] = useState<WordPressItem | null>(null);
   const [project, setProject] = useState<WordPressItem | null>(null);
   const [blogPost, setBlogPost] = useState<WordPressItem | null>(null);
+  const [heroMediaLoaded, setHeroMediaLoaded] = useState(false);
   const [services, setServices] = useState<WordPressItem[]>([]);
   const [networkLogos, setNetworkLogos] = useState<NetworkLogoItem[]>([]);
   const [projects, setProjects] = useState<WordPressItem[]>([]);
@@ -1559,18 +1561,25 @@ function App() {
     setNetworkLogos([]);
     setProject(null);
     setBlogPost(null);
+    setHeroMediaLoaded(false);
     const requests: Promise<void>[] = [];
     if (!isServicePost && !isProjectPost && !isPost) {
       requests.push(
         getJson<WordPressPage[]>(`wp/v2/pages?slug=${encodeURIComponent(isHome ? 'home' : slug)}&status=publish&_fields=id,slug,title,content,excerpt,link,meta`)
-          .then((pages) => setPage(pages[0] ?? null))
+          .then((pages) => {
+            setPage(pages[0] ?? null);
+            if (!isServiceDetail) setHeroMediaLoaded(true);
+          })
           .catch(() => setContentError('Page content could not be loaded from WordPress.')),
       );
     }
     if (isPost) {
       requests.push(
         getJson<WordPressItem[]>(`wp/v2/posts?slug=${encodeURIComponent(slug)}&_embed`)
-          .then((posts) => setBlogPost(posts[0] ?? null))
+          .then((posts) => {
+            setBlogPost(posts[0] ?? null);
+            if (!isServiceDetail) setHeroMediaLoaded(true);
+          })
           .catch(() => setBlogPost(null)),
       );
     }
@@ -1578,14 +1587,20 @@ function App() {
     if (isServicePost || serviceSlug) {
       requests.push(
         getJson<WordPressItem[]>(`wp/v2/services?slug=${encodeURIComponent(serviceSlug ?? slug)}&_embed`)
-          .then((items) => setServicePage(items[0] ?? null))
+          .then((items) => {
+            setServicePage(items[0] ?? null);
+            setHeroMediaLoaded(true);
+          })
           .catch(() => setServicePage(null)),
       );
     }
     if (isProjectPost || (!isHome && !knownPageSlugs.has(slug) && !isServicePost && !isPost)) {
       requests.push(
         getJson<WordPressItem[]>(`wp/v2/projects?slug=${encodeURIComponent(slug)}&_embed`)
-          .then((items) => setProject(items[0] ?? null))
+          .then((items) => {
+            setProject(items[0] ?? null);
+            if (isProjectPost && !isServiceDetail) setHeroMediaLoaded(true);
+          })
           .catch(() => setProject(null)),
       );
     }
@@ -1611,7 +1626,7 @@ function App() {
       );
     }
     void Promise.all(requests);
-  }, [isHome, isPost, isProjectPost, isServicePost, slug]);
+  }, [isHome, isPost, isProjectPost, isServiceDetail, isServicePost, slug]);
 
   useEffect(() => {
     if (!api?.restUrl || slug !== 'social-impact' || !page?.id) {
@@ -1790,7 +1805,8 @@ function App() {
   const estimatedWaterLitres = waterSavedPerKg === undefined ? undefined : wasteKg * waterSavedPerKg * scenarioMultiplier;
   const formatModelEstimate = (value: number | undefined, unit: string) => value === undefined ? 'Not configured' : `${Math.round(value).toLocaleString()} ${unit}`;
   const sustainabilityModelNote = `${usesMixedFallback ? 'Category-specific rates are incomplete; mixed-electronics rates are used where blank. ' : ''}Factors: metals ${metalRecoveryRate ?? 'not configured'}%; CO2e ${co2eAvoidedPerKg ?? 'not configured'} kg/kg; energy ${energyRecoveredPerKg ?? 'not configured'} kWh/kg; landfill ${landfillDivertedPercent ?? 'not configured'}%; water ${waterSavedPerKg ?? 'not configured'} L/kg; scenario ${scenarioMultiplier}x.`;
-  const heroMediaMeta = isServiceDetail ? servicePage?.meta : isProjectPost ? project?.meta : isPost ? blogPost?.meta : page?.meta;
+  const heroRecord = isServiceDetail ? servicePage : isProjectPost ? project : isPost ? blogPost : page;
+  const heroMediaMeta = heroMediaLoaded ? heroRecord?.meta : api?.heroMedia;
   const heroVideoUrl = readMetaText(heroMediaMeta, 'vanregen_page_hero_video_url');
   const heroImageUrl = readMetaText(heroMediaMeta, 'vanregen_page_hero_image_url');
   const heroVideoCredit = readMetaText(heroMediaMeta, 'vanregen_page_hero_video_credit');
@@ -2005,7 +2021,7 @@ function App() {
           <main>
             <section className="hero home-hero">
               {(heroMediaPoster || heroVideoUrl) && <div className={`hero-media${heroMediaPoster || heroVideoUrl ? ' has-visual-media' : ''}`} aria-hidden="true" style={heroMediaPoster ? { backgroundImage: `url("${heroMediaPoster}")` } : undefined}>
-                {shouldPlayHeroVideo && <video className="hero-video" autoPlay muted loop playsInline preload="metadata" poster={heroMediaPoster}>
+                {shouldPlayHeroVideo && <video key={heroVideoUrl} className="hero-video" autoPlay muted loop playsInline preload="auto" poster={heroMediaPoster}>
                   <source src={heroVideoUrl} type="video/mp4" />
                 </video>}
               </div>}
@@ -2035,12 +2051,12 @@ function App() {
             ? <section className={`hero service-hero${slug === 'services' ? ' service-directory-hero' : ''}${isServiceDetail ? ' service-detail-hero' : ''}${slug === 'rare-earth-minerals' ? ' rare-earth-hero' : ''}`}>
                 {isServiceDetail
                   ? <div className={`hero-media${heroMediaPoster || heroVideoUrl ? ' has-visual-media' : ''}`} aria-hidden="true" style={heroMediaPoster ? { backgroundImage: `url("${heroMediaPoster}")` } : undefined}>
-                      {shouldPlayHeroVideo && <video className="hero-video" autoPlay muted loop playsInline preload="metadata" poster={heroMediaPoster}>
+                      {shouldPlayHeroVideo && <video key={heroVideoUrl} className="hero-video" autoPlay muted loop playsInline preload="auto" poster={heroMediaPoster}>
                         <source src={heroVideoUrl} type="video/mp4" />
                       </video>}
                     </div>
                   : <div className={`hero-media${heroMediaPoster || heroVideoUrl ? ' has-visual-media' : ''}`} aria-hidden="true" style={heroMediaPoster ? { backgroundImage: `url("${heroMediaPoster}")` } : undefined}>
-                      {shouldPlayHeroVideo && <video className="hero-video" autoPlay muted loop playsInline preload="metadata" poster={heroMediaPoster}>
+                      {shouldPlayHeroVideo && <video key={heroVideoUrl} className="hero-video" autoPlay muted loop playsInline preload="auto" poster={heroMediaPoster}>
                         <source src={heroVideoUrl} type="video/mp4" />
                       </video>}
                     </div>}

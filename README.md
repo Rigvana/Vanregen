@@ -57,6 +57,7 @@ The layout and interactive calculator remain theme-controlled rather than WordPr
 Each Page, Service, Project, and Post has a **Hero Media** box.
 
 - Choose an image or video from the WordPress Media Library for that record only.
+- Hero video URLs are included in the initial page configuration for faster playback. Use web-optimized MP4 files with streaming metadata at the beginning.
 - Home and individual Service heroes display animated artwork.
 - The saved media is not deleted when the animated hero is used.
 - The home hero includes interactive 3D devices and a growing banyan scene.

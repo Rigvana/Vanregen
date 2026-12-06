@@ -657,15 +657,30 @@ function vanregen_enqueue_assets() {
         $site_copy[$config_key] = $front_page_id ? (string) get_post_meta($front_page_id, $meta_key, true) : '';
     }
 
+    $page_slug = vanregen_current_frontend_slug();
+    $hero_post = is_singular() ? get_post(get_queried_object_id()) : null;
+    if ($hero_post && in_array($page_slug, array('e-waste-recycling', 'battery-recycling', 'industrial-demolition-dismantling', 'port-crane-dismantling', 'rare-earth-minerals'), true)) {
+        $hero_post = get_page_by_path($page_slug, OBJECT, 'services');
+    }
+    $hero_media = array();
+    if ($hero_post && in_array($hero_post->post_type, array('page', 'services', 'projects', 'post'), true)
+        && $hero_post->post_status === 'publish' && $hero_post->post_name === $page_slug
+        && $page_slug !== 'social-impact' && $page_slug !== 'projects') {
+        foreach (array('vanregen_page_hero_image_url', 'vanregen_page_hero_video_url', 'vanregen_page_hero_video_credit') as $key) {
+            $hero_media[$key] = (string) get_post_meta($hero_post->ID, $key, true);
+        }
+    }
+
     wp_localize_script('vanregen-app', 'vanRegenConfig', array(
         'restUrl' => esc_url_raw(rest_url()),
         'restNonce' => wp_create_nonce('wp_rest'),
-        'pageSlug' => vanregen_current_frontend_slug(),
+        'pageSlug' => $page_slug,
         'isHome' => is_front_page(),
         'postId' => (int) get_queried_object_id(),
         'postType' => get_post_type(get_queried_object_id()) ?: '',
         'siteUrl' => esc_url_raw(home_url('/')),
         'logoUrl' => esc_url_raw(vanregen_brand_logo()['url']),
+        'heroMedia' => $hero_media,
         'siteCopy' => $site_copy,
         'pageUrls' => $page_urls,
         'navigation' => vanregen_primary_navigation($page_urls),

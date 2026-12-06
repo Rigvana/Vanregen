@@ -6910,3 +6910,104 @@ main > section,
     padding: 12px;
   }
 }
+
+#vanregen-root main > section:is(.data-workflow, .epr-workflow, .rare-earth-process) .eyebrow {
+  color: #07545c !important;
+}
+
+#vanregen-root main > section:is(.data-workflow, .epr-workflow, .rare-earth-process) .eyebrow > span {
+  background: #07545c !important;
+}
+
+#vanregen-root main > section:is(.data-workflow, .epr-workflow, .rare-earth-process) ol {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+
+#vanregen-root main > section:is(.data-workflow, .epr-workflow, .rare-earth-process) li {
+  min-width: 0;
+  min-height: 0;
+  padding: 26px;
+  border: 1px solid rgba(0, 92, 102, .16) !important;
+  border-radius: 12px;
+  box-shadow: 0 8px 24px rgba(0, 77, 89, .10) !important;
+}
+
+#vanregen-root main > section:is(.data-workflow, .epr-workflow, .rare-earth-process) li > span {
+  width: 48px;
+  height: 48px;
+  display: grid;
+  place-items: center;
+  color: #07545c !important;
+  background: #d3f5f2;
+  border-radius: 12px;
+  font: 700 18px/1 'Space Grotesk', sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+
+#vanregen-root main > section:is(.data-workflow, .epr-workflow, .rare-earth-process) li h3 {
+  margin: 20px 0 10px;
+}
+
+#vanregen-root main > section:is(.data-workflow, .epr-workflow, .rare-earth-process) li p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+#vanregen-root main > section.rare-earth-process .rare-earth-section-heading > p:not(.eyebrow) {
+  margin-top: 16px;
+  letter-spacing: normal;
+}
+
+#vanregen-root main > section.rare-earth-process li > svg {
+  margin: 20px 0 0;
+}
+
+@media (max-width: 1000px) {
+  #vanregen-root main > section:is(.data-workflow, .epr-workflow, .rare-earth-process) ol {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 700px) {
+  #vanregen-root main > section:is(.data-workflow, .epr-workflow, .rare-earth-process) ol {
+    grid-template-columns: 1fr;
+  }
+
+  #vanregen-root main > section:is(.data-workflow, .epr-workflow, .rare-earth-process) li {
+    padding: 22px;
+  }
+}
+
+#vanregen-root .data-overview .data-shield-graphic {
+  border-color: #9acbd0;
+  box-shadow: 0 0 0 24px rgba(9, 159, 173, .04);
+}
+
+#vanregen-root .data-overview .data-shield {
+  background: #007b88;
+  border-color: #b6efeb;
+}
+
+#vanregen-root .data-overview .data-shield svg,
+#vanregen-root .data-overview .data-shield svg * {
+  color: #fff !important;
+  stroke: #fff !important;
+}
+
+#vanregen-root .data-overview .data-shield-line {
+  gap: 8px;
+  padding: 0 14px;
+  color: #07545c !important;
+  background: #fff !important;
+  border: 1px solid #b1dbdc !important;
+  border-radius: 8px;
+  box-shadow: 0 4px 14px rgba(0, 77, 89, .10);
+  font-size: 11px;
+  letter-spacing: .05em;
+}
+
+#vanregen-root .data-overview .data-shield-line svg {
+  color: #07545c !important;
+  stroke: #07545c !important;
+}
