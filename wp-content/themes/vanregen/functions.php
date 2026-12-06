@@ -41,6 +41,10 @@ function vanregen_seo_current_post() {
     return $post instanceof WP_Post ? $post : null;
 }
 
+function vanregen_seo_alternate_brand_name($name) {
+    return strcasecmp(trim(preg_replace('/\s+/', ' ', $name)), 'Van Regen') === 0 ? 'Vanregen' : '';
+}
+
 function vanregen_seo_page_title($post) {
     $settings = function_exists('vanregen_get_site_seo_settings') ? vanregen_get_site_seo_settings() : array();
     $site_name = trim((string) ($settings['site_name'] ?? get_bloginfo('name')));
@@ -395,6 +399,10 @@ function vanregen_render_seo_metadata() {
             'height' => $brand_logo['height'],
         ),
     );
+    $organization_alternate_name = vanregen_seo_alternate_brand_name($organization['name']);
+    if ($organization_alternate_name !== '') {
+        $organization['alternateName'] = $organization_alternate_name;
+    }
     if ($organization_legal_name !== '') {
         $organization['legalName'] = $organization_legal_name;
     }
@@ -423,17 +431,19 @@ function vanregen_render_seo_metadata() {
     if ($social_profiles) {
         $organization['sameAs'] = $social_profiles;
     }
-    $graph = array(
-        $organization,
-        array(
-            '@type' => 'WebSite',
-            '@id' => home_url('/#website'),
-            'url' => home_url('/'),
-            'name' => $settings['site_name'] ?? get_bloginfo('name'),
-            'publisher' => array('@id' => home_url('/#organization')),
-            'inLanguage' => str_replace('_', '-', $settings['locale'] ?? get_locale()),
-        ),
+    $website = array(
+        '@type' => 'WebSite',
+        '@id' => home_url('/#website'),
+        'url' => home_url('/'),
+        'name' => $settings['site_name'] ?? get_bloginfo('name'),
+        'publisher' => array('@id' => home_url('/#organization')),
+        'inLanguage' => str_replace('_', '-', $settings['locale'] ?? get_locale()),
     );
+    $site_alternate_name = vanregen_seo_alternate_brand_name($website['name']);
+    if ($site_alternate_name !== '') {
+        $website['alternateName'] = $site_alternate_name;
+    }
+    $graph = array($organization, $website);
 
     if ($post) {
         $webpage_type = is_singular(array('projects', 'post')) ? 'Article' : (is_page('contact-quote') || is_page('contact') ? 'ContactPage' : 'WebPage');

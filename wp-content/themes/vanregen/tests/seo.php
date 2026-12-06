@@ -16,7 +16,7 @@ function get_option($key) {
     return $GLOBALS['options'][$key] ?? false;
 }
 function vanregen_get_site_seo_settings() {
-    return array('default_robots' => $GLOBALS['default_robots']);
+    return array_merge(array('default_robots' => $GLOBALS['default_robots']), $GLOBALS['seo_settings'] ?? array());
 }
 function get_post_meta($id, $key, $single) {
     return $GLOBALS['meta'][$id][$key] ?? '';
@@ -56,6 +56,42 @@ function get_the_title($post) {
 }
 function get_theme_mod($key) {
     return false;
+}
+function get_bloginfo($key) {
+    return 'Van Regen';
+}
+function get_locale() {
+    return 'en_IN';
+}
+function is_admin() {
+    return false;
+}
+function is_feed() {
+    return false;
+}
+function is_robots() {
+    return false;
+}
+function is_singular($types = null) {
+    return $types === null || in_array($GLOBALS['queried']->post_type, (array) $types, true);
+}
+function has_post_thumbnail($id) {
+    return false;
+}
+function attachment_url_to_postid($url) {
+    return 0;
+}
+function strip_shortcodes($value) {
+    return $value;
+}
+function esc_url_raw($value) {
+    return $value;
+}
+function wp_json_encode($value, $flags) {
+    return json_encode($value, $flags);
+}
+function __($value, $domain) {
+    return $value;
 }
 function get_template_directory_uri() {
     return 'https://example.test/theme';
@@ -263,6 +299,27 @@ $home = ob_get_clean();
 expect(strpos($home, '<h1>A &amp; B A new beginning</h1>') !== false, 'homepage fallback uses the actual hero heading');
 expect(strpos($home, '<p>Responsible recycling.</p>') !== false, 'homepage fallback includes the hero summary');
 expect(strpos($home, 'https://example.test/services/e-waste-recycling/') !== false, 'homepage fallback links to published services');
+
+$GLOBALS['seo_settings'] = array('site_name' => 'VAN REGEN', 'organization_name' => 'VAN REGEN');
+$GLOBALS['meta'][1]['vanregen_seo_title'] = 'Van Regen | Resource Recovery';
+$GLOBALS['meta'][1]['vanregen_seo_description'] = 'Responsible resource recovery.';
+ob_start();
+vanregen_render_seo_metadata();
+$metadata = ob_get_clean();
+expect((bool) preg_match('/<script type="application\/ld\+json">(.*?)<\/script>/s', $metadata, $matches), 'structured data is rendered');
+$graph = json_decode($matches[1], true)['@graph'];
+$websites = array_values(array_filter($graph, static function ($item) { return $item['@type'] === 'WebSite'; }));
+$organizations = array_values(array_filter($graph, static function ($item) { return $item['@type'] === 'Organization'; }));
+expect(count($websites) === 1 && $websites[0]['name'] === 'VAN REGEN' && $websites[0]['alternateName'] === 'Vanregen', 'website structured data includes the brand spelling');
+expect(count($organizations) === 1 && $organizations[0]['alternateName'] === 'Vanregen', 'organization structured data includes the brand spelling');
+
+$GLOBALS['seo_settings'] = array('site_name' => 'Different Brand', 'organization_name' => 'Different Organization');
+ob_start();
+vanregen_render_seo_metadata();
+$metadata = ob_get_clean();
+preg_match('/<script type="application\/ld\+json">(.*?)<\/script>/s', $metadata, $matches);
+$graph = json_decode($matches[1], true)['@graph'];
+expect(!isset($graph[0]['alternateName']) && !isset($graph[1]['alternateName']), 'custom names do not receive the Vanregen alternate');
 
 $GLOBALS['queried'] = $GLOBALS['posts'][9];
 ob_start();

@@ -189,6 +189,8 @@ Check the browser console for 404 asset URLs, REST API errors, or Cross-Origin R
 
 The initial HTML includes the WordPress navigation, homepage hero copy, and project links for visitors and crawlers without JavaScript. Service-page aliases use the published service's canonical URL; noindexed, sitemap-excluded, and non-canonical items are omitted from post sitemaps. Review indexing and canonical overrides in each item's SEO Settings and verify `/robots.txt` and `/wp-sitemap.xml` after deployment.
 
+For the Van Regen brand, the existing website and organization structured data also identify the alternate spelling "Vanregen". Verify the production site in Google Search Console, submit `https://vanregen.in/wp-sitemap.xml`, and use URL Inspection to request a homepage crawl. Google controls indexing and rankings; changes do not guarantee a top position.
+
 Run the focused SEO checks with `php wp-content\themes\vanregen\tests\seo.php` from the repository root.
 
 The WordPress site URL and home URL must match the domain used to access the site. When deployed, update both WordPress URL settings to the production domain.
