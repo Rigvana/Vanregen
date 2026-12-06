@@ -18,17 +18,37 @@
     <div class="seo-fallback">
         <header>
             <a href="<?php echo esc_url(home_url('/')); ?>" rel="home"><?php bloginfo('name'); ?></a>
-            <?php wp_nav_menu(array('theme_location' => 'primary', 'fallback_cb' => false)); ?>
+            <nav aria-label="<?php esc_attr_e('Main navigation', 'vanregen'); ?>">
+                <?php vanregen_render_fallback_navigation(vanregen_primary_navigation(vanregen_frontend_page_urls())); ?>
+            </nav>
         </header>
         <main>
             <?php
             $queried_post = get_queried_object();
             if ($queried_post instanceof WP_Post) {
-                echo '<h1>' . esc_html(get_the_title($queried_post)) . '</h1>';
-                if (!empty($queried_post->post_excerpt)) {
+                if (is_front_page()) {
+                    $heading = trim((string) get_post_meta($queried_post->ID, 'vanregen_home_hero_heading', true)) ?: 'Responsible recycling.';
+                    $tagline = trim((string) get_post_meta($queried_post->ID, 'vanregen_home_hero_tagline', true)) ?: 'Enterprise confidence.';
+                    $summary = trim((string) get_post_meta($queried_post->ID, 'vanregen_home_hero_summary', true)) ?: 'Secure IT asset disposition, compliant e-waste processing and traceable circular outcomes.';
+                    echo '<h1>' . esc_html($heading . ' ' . $tagline) . '</h1>';
+                    echo '<p>' . esc_html($summary) . '</p>';
+                } else {
+                    echo '<h1>' . esc_html(get_the_title($queried_post)) . '</h1>';
+                }
+                if (!is_front_page() && !empty($queried_post->post_excerpt)) {
                     echo '<p>' . esc_html(wp_strip_all_tags($queried_post->post_excerpt)) . '</p>';
                 }
                 echo apply_filters('the_content', $queried_post->post_content);
+                if (is_page('projects')) {
+                    $projects = get_posts(array('post_type' => 'projects', 'post_status' => 'publish', 'numberposts' => -1));
+                    if ($projects) {
+                        echo '<h2>' . esc_html__('Projects', 'vanregen') . '</h2><ul>';
+                        foreach ($projects as $project) {
+                            echo '<li><a href="' . esc_url(get_permalink($project)) . '">' . esc_html(get_the_title($project)) . '</a></li>';
+                        }
+                        echo '</ul>';
+                    }
+                }
             } elseif (is_404()) {
                 echo '<h1>' . esc_html__('Page not found', 'vanregen') . '</h1>';
             }
