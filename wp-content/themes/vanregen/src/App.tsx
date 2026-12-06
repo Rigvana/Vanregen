@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useRef, useState, type FormEvent } from 'react';
-import defaultLogo from '../assets/images/van-regen-logo.png';
+import defaultLogo from '../assets/images/van-regen-logo.webp';
 import {
   ArrowRight,
   ArrowUpRight,
@@ -34,6 +34,15 @@ import {
 } from 'lucide-react';
 
 type RenderedText = { rendered: string };
+type EmbeddedMedia = {
+  source_url: string;
+  alt_text: string;
+  media_details?: {
+    width?: number;
+    height?: number;
+    sizes?: Record<string, { source_url: string; width: number; height: number }>;
+  };
+};
 type ImpactMetric = {
   label: string;
   value: string;
@@ -63,7 +72,7 @@ type WordPressItem = {
   excerpt: RenderedText;
   link: string;
   meta?: Record<string, string | string[]>;
-  _embedded?: { 'wp:featuredmedia'?: Array<{ source_url: string; alt_text: string }> };
+  _embedded?: { 'wp:featuredmedia'?: EmbeddedMedia[] };
 };
 type ImpactMetricsResponse = {
   vanregen_impact_metrics?: unknown;
@@ -72,7 +81,7 @@ type NetworkLogoItem = {
   id: number;
   title: RenderedText;
   meta?: Record<string, unknown>;
-  _embedded?: { 'wp:featuredmedia'?: Array<{ source_url: string; alt_text: string }> };
+  _embedded?: { 'wp:featuredmedia'?: EmbeddedMedia[] };
 };
 type ServiceDirectoryItem = {
   title: string;
@@ -120,6 +129,20 @@ type Inquiry = {
   consent: boolean;
   website: string;
 };
+
+function imageAttributes(media?: EmbeddedMedia) {
+  if (!media) return {};
+  const variants = Object.values(media.media_details?.sizes ?? {})
+    .filter((size) => size.source_url && size.width > 0)
+    .sort((a, b) => a.width - b.width);
+  return {
+    srcSet: variants.length > 1 ? variants.map((size) => `${size.source_url} ${size.width}w`).join(', ') : undefined,
+    sizes: variants.length > 1 ? '(max-width: 700px) 90vw, (max-width: 1200px) 45vw, 560px' : undefined,
+    width: media.media_details?.width,
+    height: media.media_details?.height,
+    decoding: 'async' as const,
+  };
+}
 
 declare global {
   interface Window {
@@ -932,7 +955,7 @@ function ProjectCard({ project }: { project: WordPressItem }) {
 
   return (
     <a className="project-card" href={project.link}>
-      {coverImage && <img className="project-card-image" src={coverImage} alt={media?.alt_text || cleanText(project.title.rendered)} />}
+      {coverImage && <img className="project-card-image" src={coverImage} alt={media?.alt_text || cleanText(project.title.rendered)} loading="lazy" {...imageAttributes(media)} />}
       <div className="project-card-copy">
         <h3>{cleanText(project.title.rendered)}</h3>
         {summary && <p>{summary}</p>}
@@ -1001,7 +1024,7 @@ function LogoCarousel({
           const image = item._embedded?.['wp:featuredmedia']?.[0];
           const website = typeof item.meta?.vanregen_network_url === 'string' ? item.meta.vanregen_network_url.trim() : '';
           const content = <>
-            <img src={image?.source_url} alt={image?.alt_text || name} loading="lazy" />
+            <img src={image?.source_url} alt={image?.alt_text || `${name} logo`} loading="lazy" {...imageAttributes(image)} />
             <span>{name}</span>
           </>;
           return website
@@ -1259,7 +1282,7 @@ async function getJson<T>(path: string): Promise<T> {
 }
 
 function isMobileNavigation(): boolean {
-  return window.matchMedia('(max-width: 700px)').matches;
+  return window.matchMedia('(max-width: 850px)').matches;
 }
 
 function PageScrollbar() {
@@ -1341,6 +1364,59 @@ function PageScrollbar() {
       }
     }}
   />;
+}
+
+function configureVideoPlayback(root: ParentNode) {
+  root.querySelectorAll('video').forEach((video) => {
+    video.autoplay = true;
+    video.defaultMuted = true;
+    video.muted = true;
+    video.loop = true;
+    video.playsInline = true;
+    video.setAttribute('autoplay', '');
+    video.setAttribute('muted', '');
+    video.setAttribute('loop', '');
+    video.setAttribute('playsinline', '');
+    if (video.dataset.vanregenLoopConfigured) return;
+    video.dataset.vanregenLoopConfigured = 'true';
+    const play = () => {
+      void video.play().catch((error: unknown) => {
+        console.warn('A muted video could not autoplay.', error);
+      });
+    };
+    video.addEventListener('loadeddata', play);
+    play();
+  });
+
+  root.querySelectorAll('iframe').forEach((iframe) => {
+    try {
+      const source = iframe.src ? new URL(iframe.src) : null;
+      if (!source || iframe.dataset.vanregenLoopConfigured) return;
+      const host = source.hostname.replace(/^www\./, '').toLowerCase();
+      if (host === 'youtube.com' || host === 'youtube-nocookie.com' || host === 'youtu.be') {
+        const id = source.searchParams.get('v') || source.pathname.match(/\/(?:embed|shorts)\/([^/?]+)/)?.[1];
+        source.searchParams.set('autoplay', '1');
+        source.searchParams.set('mute', '1');
+        source.searchParams.set('playsinline', '1');
+        source.searchParams.set('loop', '1');
+        if (id) source.searchParams.set('playlist', id);
+      } else if (host === 'player.vimeo.com' || host === 'vimeo.com') {
+        source.searchParams.set('autoplay', '1');
+        source.searchParams.set('muted', '1');
+        source.searchParams.set('loop', '1');
+        source.searchParams.set('background', '1');
+      } else {
+        return;
+      }
+      iframe.dataset.vanregenLoopConfigured = 'true';
+      iframe.src = source.toString();
+      const permissions = new Set(iframe.allow.split(';').map((permission) => permission.trim()).filter(Boolean));
+      permissions.add('autoplay');
+      iframe.allow = [...permissions].join('; ');
+    } catch (error) {
+      console.warn('A video embed URL could not be configured for looping playback.', error);
+    }
+  });
 }
 
 function App() {
@@ -1449,6 +1525,15 @@ function App() {
     motionPreference.addEventListener('change', updateMotionPreference);
     return () => motionPreference.removeEventListener('change', updateMotionPreference);
   }, []);
+
+  useEffect(() => {
+    const root = document.getElementById('vanregen-root');
+    if (!root) return;
+    configureVideoPlayback(root);
+    const observer = new MutationObserver(() => configureVideoPlayback(root));
+    observer.observe(root, { childList: true, subtree: true });
+    return () => observer.disconnect();
+  }, [slug]);
 
   useEffect(() => {
     if (!activeGallery) return;
@@ -1826,6 +1911,7 @@ function App() {
   })).filter((group) => group.photos.length > 0);
     const hasProjectGalleryPhotos = projectGalleryGroups.length > 0 || pageGalleryPhotos.length > 0;
     const heroMediaPoster = heroImageUrl || detailMedia?.source_url || (isServiceDetail ? detailImageUrl : undefined) || (isHome || slug === 'services' ? serviceItems[0]?.image : undefined);
+    const shouldPlayHeroVideo = Boolean(heroVideoUrl) && !prefersReducedMotion;
     const usesMediaHero = slug !== 'social-impact' && (isServiceDetail || slug === 'services' || Boolean(heroImageUrl || heroVideoUrl || detailMedia?.source_url));
   const headerOverMedia = isHome || usesMediaHero || (slug === 'social-impact' && socialImpactHeroGallery.length > 0);
   const navigationItems: NavigationItem[] = api?.navigation?.length
@@ -1863,12 +1949,13 @@ function App() {
       <header className={`site-header${headerOverMedia ? ' site-header-over-media' : ''}`}>
         <div ref={menuRef} className="menu-container" onPointerEnter={(event) => { if (event.pointerType === 'mouse' && !isMobileNavigation()) setMenuOpen(true); }} onPointerLeave={(event) => { if (event.pointerType === 'mouse' && !isMobileNavigation()) { setMenuOpen(false); setServicesMenuOpen(false); } }} onBlur={(event) => { if (!isMobileNavigation() && !event.currentTarget.contains(event.relatedTarget)) { setMenuOpen(false); setServicesMenuOpen(false); } }}>
           <a ref={menuHomeRef} className="menu-logo-home" href={pageUrl('home')} aria-label="Go to home page" onFocus={() => { if (!suppressMenuFocus.current) setMenuOpen(true); }}>
-            <span className="nav-menu-icon" aria-hidden="true"><img className="brand-logo" src={api?.logoUrl || defaultLogo} alt="" /></span>
+            <span className="nav-menu-icon" aria-hidden="true"><img className="brand-logo" src={api?.logoUrl || defaultLogo} alt="" width={768} height={768} decoding="async" /></span>
           </a>
           <button className="menu-toggle" type="button" aria-label={menuOpen ? 'Close menu' : 'Open menu'} aria-expanded={menuOpen} aria-controls="main-navigation" onClick={() => { setMenuOpen(!menuOpen); setServicesMenuOpen(false); }}>
-            <span className="nav-menu-icon" aria-hidden="true"><img className="brand-logo" src={api?.logoUrl || defaultLogo} alt="" /></span>
+            <span className="nav-menu-icon" aria-hidden="true"><img className="brand-logo" src={api?.logoUrl || defaultLogo} alt="" width={768} height={768} decoding="async" /></span>
           </button>
           <nav id="main-navigation" className={`main-nav${menuOpen ? ' is-open' : ''}`} aria-label="Main navigation">
+            <a className="mobile-home-link" href={pageUrl('home')} aria-current={isHome ? 'page' : undefined} onClick={() => { if (isMobileNavigation()) { setMenuOpen(false); setServicesMenuOpen(false); } }}>Home</a>
             {headerNavigationItems.map((item) => {
               const children = (item.children ?? []).filter((child) => !isHomeNavigation(child));
               const label = cleanText(item.title);
@@ -1904,10 +1991,10 @@ function App() {
                     <span>{label}</span>
                     <ChevronDown size={14} />
                   </button>
-                  <div className="services-dropdown">{effectiveChildren.map((child) => <a key={child.id} href={child.url} target={child.target || undefined} onClick={() => { if (!isMobileNavigation()) { setServicesMenuOpen(false); setMenuOpen(false); } }}>{cleanText(child.title)} <ArrowUpRight size={13} /></a>)}</div>
+                  <div className="services-dropdown">{effectiveChildren.map((child) => <a key={child.id} href={child.url} target={child.target || undefined} onClick={() => { setServicesMenuOpen(false); setMenuOpen(false); }}>{cleanText(child.title)} <ArrowUpRight size={13} /></a>)}</div>
                 </div>;
               }
-              return <a key={item.id} href={item.url} target={item.target || undefined} onClick={() => { if (!isMobileNavigation()) setMenuOpen(false); }}>{label}</a>;
+              return <a key={item.id} href={item.url} target={item.target || undefined} onClick={() => { setServicesMenuOpen(false); setMenuOpen(false); }}>{label}</a>;
             })}
           </nav>
         </div>
@@ -1918,7 +2005,7 @@ function App() {
           <main>
             <section className="hero home-hero">
               {(heroMediaPoster || heroVideoUrl) && <div className={`hero-media${heroMediaPoster || heroVideoUrl ? ' has-visual-media' : ''}`} aria-hidden="true" style={heroMediaPoster ? { backgroundImage: `url("${heroMediaPoster}")` } : undefined}>
-                {!prefersReducedMotion && heroVideoUrl && <video className="hero-video" autoPlay muted loop playsInline preload="metadata" poster={heroMediaPoster}>
+                {shouldPlayHeroVideo && <video className="hero-video" autoPlay muted loop playsInline preload="metadata" poster={heroMediaPoster}>
                   <source src={heroVideoUrl} type="video/mp4" />
                 </video>}
               </div>}
@@ -1947,13 +2034,13 @@ function App() {
             : usesMediaHero
             ? <section className={`hero service-hero${slug === 'services' ? ' service-directory-hero' : ''}${isServiceDetail ? ' service-detail-hero' : ''}${slug === 'rare-earth-minerals' ? ' rare-earth-hero' : ''}`}>
                 {isServiceDetail
-                  ? <div className={`hero-media${heroMediaPoster || (!prefersReducedMotion && heroVideoUrl) ? ' has-visual-media' : ''}`} aria-hidden="true" style={heroMediaPoster ? { backgroundImage: `url("${heroMediaPoster}")` } : undefined}>
-                      {!prefersReducedMotion && heroVideoUrl && <video className="hero-video" autoPlay muted loop playsInline preload="metadata" poster={heroMediaPoster}>
+                  ? <div className={`hero-media${heroMediaPoster || heroVideoUrl ? ' has-visual-media' : ''}`} aria-hidden="true" style={heroMediaPoster ? { backgroundImage: `url("${heroMediaPoster}")` } : undefined}>
+                      {shouldPlayHeroVideo && <video className="hero-video" autoPlay muted loop playsInline preload="metadata" poster={heroMediaPoster}>
                         <source src={heroVideoUrl} type="video/mp4" />
                       </video>}
                     </div>
-                  : <div className={`hero-media${heroMediaPoster || (!prefersReducedMotion && heroVideoUrl) ? ' has-visual-media' : ''}`} aria-hidden="true" style={heroMediaPoster ? { backgroundImage: `url("${heroMediaPoster}")` } : undefined}>
-                      {!prefersReducedMotion && heroVideoUrl && <video className="hero-video" autoPlay muted loop playsInline preload="metadata" poster={heroMediaPoster}>
+                  : <div className={`hero-media${heroMediaPoster || heroVideoUrl ? ' has-visual-media' : ''}`} aria-hidden="true" style={heroMediaPoster ? { backgroundImage: `url("${heroMediaPoster}")` } : undefined}>
+                      {shouldPlayHeroVideo && <video className="hero-video" autoPlay muted loop playsInline preload="metadata" poster={heroMediaPoster}>
                         <source src={heroVideoUrl} type="video/mp4" />
                       </video>}
                     </div>}
@@ -1985,7 +2072,7 @@ function App() {
             return activeMetric?.description ? <div id="impact-description-panel" className="impact-description-panel" role="region" aria-label={`${activeMetric.label} description`}><p>{cleanText(activeMetric.description)}</p></div> : null;
           })()}</section>}
           {contentError && <p className="api-message">{contentError}</p>}
-          {detailImageUrl && !isServiceDetail && !usesMediaHero && <figure className="detail-featured-image"><img src={detailImageUrl} alt={detailMedia?.alt_text || title} /></figure>}
+          {detailImageUrl && !isServiceDetail && !usesMediaHero && <figure className="detail-featured-image"><img src={detailImageUrl} alt={detailMedia?.alt_text || title} loading="lazy" {...imageAttributes(detailMedia)} /></figure>}
           {isServiceDetail && <InteractiveServiceFlow
             slug={servicePage?.slug ?? slug}
             serviceName={cleanText(servicePage?.title.rendered ?? '') || serviceFlowNames[slug] || title}
@@ -1995,6 +2082,18 @@ function App() {
           {(servicePage?.slug ?? slug) === 'itad-asset-buyback' && <ItadPageContent />}
           {(servicePage?.slug ?? slug) === 'data-destruction' && <DataDestructionPageContent />}
           {(servicePage?.slug ?? slug) === 'rare-earth-minerals' && <RareEarthPageContent />}
+          {isServiceDetail && serviceItems.length > 1 && <section className="related-services" aria-labelledby="related-services-heading">
+            <div className="related-services-heading">
+              <p className="eyebrow"><span /> RELATED SERVICES</p>
+              <h2 id="related-services-heading">Explore connected resource recovery services.</h2>
+            </div>
+            <div className="related-service-links">
+              {serviceItems.filter((service) => service.slug !== (servicePage?.slug ?? slug)).map((service) => {
+                const Icon = service.icon;
+                return <a href={service.link || pageUrl(service.slug)} key={service.slug}><Icon size={20} aria-hidden="true" /><span>{service.title}</span><ArrowUpRight size={17} aria-hidden="true" /></a>;
+              })}
+            </div>
+          </section>}
           {visibleClientLogos.length > 0 && <LogoCarousel
             eyebrow="TRUSTED CLIENTS"
             title="Organisations we work with"
@@ -2020,7 +2119,7 @@ function App() {
                   onClick={() => setActiveGallery({ title: cleanText(project.title.rendered), photos })}
                   aria-label={`Open ${cleanText(project.title.rendered)} photo gallery`}
                 >
-                  <img src={photos[0]} alt="" loading="lazy" />
+                  <img src={photos[0]} alt={`${cleanText(project.title.rendered)} project gallery preview`} loading="lazy" decoding="async" />
                   <span>{cleanText(project.title.rendered)}</span>
                   <ArrowUpRight size={20} aria-hidden="true" />
                 </button>)}
@@ -2030,7 +2129,7 @@ function App() {
                   onClick={() => setActiveGallery({ title: 'More from our work', photos: [...new Set(pageGalleryPhotos)] })}
                   aria-label="Open additional project photos"
                 >
-                  <img src={pageGalleryPhotos[0]} alt="" loading="lazy" />
+                  <img src={pageGalleryPhotos[0]} alt="Additional Van Regen project gallery preview" loading="lazy" decoding="async" />
                   <span>More from our work</span>
                   <ArrowUpRight size={20} aria-hidden="true" />
                 </button>}
@@ -2157,7 +2256,7 @@ function App() {
         <div className="footer-top">
           <div className="footer-about">
             <a className="brand footer-brand" href={pageUrl('home')}>
-              <span className="brand-mark"><img className="brand-logo" src={api?.logoUrl || defaultLogo} alt="" /></span>
+              <span className="brand-mark"><img className="brand-logo" src={api?.logoUrl || defaultLogo} alt="" width={768} height={768} decoding="async" /></span>
               <span className="brand-name">{siteCopy('brandName', 'VAN REGEN')}<small>{siteCopy('brandTagline', 'RESPONSIBLE RESOURCE RECOVERY')}</small></span>
             </a>
             <p>{siteCopy('footerStatement', 'Resource recovery for a world\nthat keeps moving.').split('\n').map((line, index) => <Fragment key={line + index}>{index > 0 && <br />}{line}</Fragment>)}</p>

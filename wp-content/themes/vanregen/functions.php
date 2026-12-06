@@ -30,7 +30,7 @@ function vanregen_brand_logo() {
     }
 
     return array(
-        'url' => get_template_directory_uri() . '/assets/images/van-regen-logo.png',
+        'url' => get_template_directory_uri() . '/assets/images/van-regen-logo.webp',
         'width' => 768,
         'height' => 768,
     );
@@ -58,6 +58,16 @@ function vanregen_seo_page_title($post) {
     if ($seo_title !== '') {
         return $seo_title;
     }
+    $service_titles = array(
+        'e-waste-recycling' => 'E-Waste Recycling Company in India | Van Regen',
+        'data-destruction' => 'Secure Data Destruction & IT Sanitisation | Van Regen',
+        'itad-asset-buyback' => 'IT Asset Disposition & Buyback Services | Van Regen',
+        'epr-documentation' => 'EPR Documentation Services in India | Van Regen',
+        'rare-earth-minerals' => 'Rare Earth Material Recovery from E-Waste | Van Regen',
+    );
+    if ($post->post_type === 'services' && isset($service_titles[$post->post_name])) {
+        return $service_titles[$post->post_name];
+    }
     $title = get_the_title($post);
     $suffix = trim((string) ($settings['title_suffix'] ?? $site_name));
     if ($suffix === '' || strcasecmp($title, $suffix) === 0 || preg_match('/(?:\||-|\s)' . preg_quote($suffix, '/') . '$/i', $title)) {
@@ -72,6 +82,19 @@ function vanregen_seo_description($post) {
         $description = $settings['default_description'] ?? '';
     } else {
         $description = trim((string) get_post_meta($post->ID, 'vanregen_seo_description', true));
+    }
+
+    if ($post && $description === '') {
+        $service_descriptions = array(
+            'e-waste-recycling' => 'Responsible electronic waste recycling in India for corporate computers, laptops, servers and IT equipment through secure collection and material recovery.',
+            'data-destruction' => 'Secure data destruction and IT asset sanitisation for HDDs, SSDs, servers and storage media, with controlled handling and documentation.',
+            'itad-asset-buyback' => 'Secure IT asset disposition services for corporate equipment, including data destruction, refurbishment, resale, buyback and responsible recycling.',
+            'epr-documentation' => 'EPR documentation services for e-waste compliance, registration, recycling certificates, reporting records and audit preparation in India.',
+            'rare-earth-minerals' => 'Responsible identification and channelisation of rare-earth-bearing electronic components for specialist recovery and circular manufacturing.',
+        );
+        if ($post->post_type === 'services' && isset($service_descriptions[$post->post_name])) {
+            $description = $service_descriptions[$post->post_name];
+        }
     }
 
     if ($post && $description === '') {
@@ -380,13 +403,37 @@ function vanregen_render_seo_metadata() {
         $graph[] = $webpage;
 
         if ($post->post_type === 'services') {
+            $area_served = array(
+                array('@type' => 'Country', 'name' => 'India'),
+            );
+            if (!empty($settings['organization_region']) || !empty($settings['organization_locality'])) {
+                $area_served[] = array(
+                    '@type' => 'AdministrativeArea',
+                    'name' => trim(
+                        implode(', ', array_filter(array(
+                            (string) ($settings['organization_locality'] ?? ''),
+                            (string) ($settings['organization_region'] ?? ''),
+                        )))
+                    ),
+                );
+            }
             $graph[] = array(
                 '@type' => 'Service',
                 '@id' => $url . '#service',
                 'name' => get_the_title($post),
                 'description' => $description,
                 'url' => $url,
+                'serviceType' => $post->post_name === 'e-waste-recycling'
+                    ? 'Electronic waste recycling and material recovery'
+                    : ($post->post_name === 'data-destruction'
+                        ? 'Secure data destruction and IT asset sanitisation'
+                        : ($post->post_name === 'itad-asset-buyback'
+                            ? 'IT asset disposition and buyback'
+                            : ($post->post_name === 'epr-documentation'
+                                ? 'Extended Producer Responsibility documentation'
+                                : get_the_title($post)))),
                 'provider' => array('@id' => home_url('/#organization')),
+                'areaServed' => $area_served,
             );
         }
 

@@ -1,5 +1,3 @@
-@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@400;500;600;700;800&display=swap');
-
 .seo-fallback { max-width: 1100px; margin: 0 auto; padding: 32px 7%; color: var(--ink); line-height: 1.7; }
 .seo-fallback header { display: flex; justify-content: space-between; gap: 24px; margin-bottom: 56px; font-family: 'Manrope', sans-serif; font-weight: 700; }
 .seo-fallback ul { display: flex; flex-wrap: wrap; gap: 18px; margin: 0; padding: 0; list-style: none; }
@@ -203,6 +201,10 @@ button, a, input, select, textarea { -webkit-tap-highlight-color: transparent; }
 .menu-logo-home,
 .menu-toggle {
   gap: 7px;
+}
+
+.mobile-home-link {
+  display: none;
 }
 
 .menu-logo-home:hover .nav-menu-icon,
@@ -976,6 +978,18 @@ main > section:not(.hero) .eyebrow > span { background: var(--leaf); }
 @media (max-width: 850px) {
   .sustainability-hero { display: block; }
   .sustainability-hero .sustainability-counter { margin-top: 22px; padding: 15px 0 0; border-top: 1px solid var(--line); border-left: 0; }
+  .menu-logo-home { display: none; }
+  .menu-toggle { display: grid; }
+  .main-nav > a.mobile-home-link { display: flex; }
+  .main-nav {
+    width: min(360px, 90vw);
+    max-height: min(60vh, calc(100vh - 160px));
+    color: #fff;
+    background: rgba(2,138,164,.97);
+    box-shadow: 0 12px 30px rgba(0,0,0,.3);
+    overscroll-behavior: contain;
+    font-size: 15px;
+  }
 }
 @media (max-width: 700px) {
   .topline { min-height: 31px; padding: 0 5%; font-size: 8px; }
@@ -986,10 +1000,7 @@ main > section:not(.hero) .eyebrow > span { background: var(--leaf); }
   .brand-mark { width: 41px; height: 41px; flex-basis: 41px; }
   .brand-name { font-size: 15px; }
   .brand-name small { font-size: 6px; letter-spacing: .8px; }
-  .menu-logo-home { display: none; }
-  .menu-toggle { display: grid; }
   .menu-toggle .brand-mark { width: 38px; height: 38px; }
-  .main-nav { width: min(360px, 90vw); max-height: min(60vh, calc(100vh - 160px)); color: #fff; background: rgba(2,138,164,.97); box-shadow: 0 12px 30px rgba(0,0,0,.3); overscroll-behavior: contain; font-size: 15px; }
   .main-nav > a, .main-nav > .nav-services { flex-shrink: 0; }
   .main-nav > a, .main-nav .nav-services { border-color: rgba(208,235,229,.25); }
   .main-nav :is(a:hover, a:focus-visible), .main-nav .nav-services.is-current > a { color: var(--leaf); }
@@ -3990,6 +4001,21 @@ main > section.itad-overview .itad-value-orbit > span {
 }
 
 /* Consistent Lucide icon system across every service page */
+#vanregen-root svg.lucide,
+#vanregen-root svg.lucide * {
+  fill: none;
+  stroke: currentColor !important;
+}
+
+#vanregen-root svg.lucide {
+  display: block;
+  overflow: visible;
+}
+
+#vanregen-root .ewaste-impact-symbol span {
+  background: transparent !important;
+}
+
 .inner-page main svg,
 .inner-page svg {
   flex-shrink: 0;
@@ -6348,6 +6374,11 @@ main > section,
 #vanregen-root :is(.resource-cycle-center, .ewaste-impact-symbol, .epr-compliance-seal) :is(strong, span, svg) {
   color: #fff !important;
 }
+#vanregen-root main > section:is(.ewaste-impact, .ewaste-consultation, .epr-closing) :is(.ewaste-impact-symbol, .resource-cycle-center, .epr-compliance-seal) > svg,
+#vanregen-root main > section:is(.ewaste-impact, .ewaste-consultation, .epr-closing) :is(.ewaste-impact-symbol, .resource-cycle-center, .epr-compliance-seal) > svg * {
+  color: #fff !important;
+  stroke: #fff !important;
+}
 #vanregen-root :is(.epr-file-front, .data-shield-line) {
   background: #3DDBD9 !important;
   border-color: #52DFDD !important;
@@ -6681,5 +6712,201 @@ main > section,
   #vanregen-root .itad-outcome-selector {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     grid-template-rows: auto;
+  }
+}
+
+/* Final typography system */
+#vanregen-root {
+  font-family: 'Inter', sans-serif;
+  font-size: 16px;
+  line-height: 1.65;
+}
+
+#vanregen-root :is(h1, h2, h3, h4, h5, h6) {
+  font-family: 'Space Grotesk', sans-serif !important;
+  font-style: normal;
+  font-weight: 700;
+  letter-spacing: -.025em;
+}
+
+#vanregen-root .hero h1 {
+  font-size: clamp(64px, 5.3vw, 76px) !important;
+  line-height: 1.02 !important;
+}
+
+#vanregen-root main > section:not(.hero) h2,
+#vanregen-root .wordpress-content h2,
+#vanregen-root .projects-content h2 {
+  font-size: clamp(42px, 3.6vw, 52px) !important;
+  line-height: 1.14 !important;
+}
+
+#vanregen-root :is(article, aside, li, section) h3 {
+  font-size: clamp(20px, 1.65vw, 26px) !important;
+  line-height: 1.3 !important;
+}
+
+#vanregen-root :is(p, li) {
+  font-size: clamp(16px, 1.15vw, 18px);
+  line-height: 1.7;
+}
+
+#vanregen-root main > section:not(.hero) :is(p, li) {
+  max-width: 72ch;
+}
+
+.related-services {
+  padding: clamp(56px, 6vw, 88px) 10%;
+  background: #eef5f4 !important;
+}
+
+.related-services-heading {
+  max-width: 760px;
+  margin-bottom: 28px;
+}
+
+.related-services-heading h2 {
+  margin: 0;
+}
+
+.related-service-links {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.related-service-links a {
+  min-height: 92px;
+  padding: 20px 22px;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 14px;
+  color: #123f48;
+  background: #fff;
+  border: 1px solid rgba(9, 159, 173, .24);
+  border-radius: 8px;
+  box-shadow: 0 10px 24px rgba(0, 77, 89, .08);
+  font-weight: 600;
+  transition: border-color .2s ease, box-shadow .2s ease, transform .2s ease;
+}
+
+.related-service-links a:hover {
+  border-color: rgba(9, 159, 173, .65);
+  box-shadow: 0 14px 30px rgba(0, 77, 89, .14);
+  transform: translateY(-2px);
+}
+
+.related-service-links a > span {
+  color: #123f48 !important;
+  -webkit-text-fill-color: #123f48 !important;
+  font-size: 16px;
+  line-height: 1.45;
+}
+
+#vanregen-root .inner-page .related-service-links a > span {
+  color: #123f48 !important;
+  -webkit-text-fill-color: #123f48 !important;
+  background: transparent !important;
+}
+
+#vanregen-root .inner-page .related-service-links a > svg:first-child {
+  width: 22px;
+  height: 22px;
+  padding: 14px;
+  box-sizing: content-box;
+  color: #fff !important;
+  background: #099FAD;
+  border-radius: 50%;
+}
+
+#vanregen-root .inner-page .related-service-links a > svg:first-child,
+#vanregen-root .inner-page .related-service-links a > svg:first-child * {
+  color: #fff !important;
+  stroke: #fff !important;
+}
+
+#vanregen-root .inner-page .related-service-links a > svg:last-child,
+#vanregen-root .inner-page .related-service-links a > svg:last-child * {
+  color: #099FAD !important;
+  stroke: #099FAD !important;
+}
+
+#vanregen-root .main-nav {
+  font-family: 'Inter', sans-serif;
+  font-size: clamp(14px, 1vw, 16px);
+  font-weight: 600;
+}
+
+#vanregen-root :is(button, input, select, textarea, .button) {
+  font-family: 'Inter', sans-serif;
+}
+
+#vanregen-root :is(button, .button) {
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+#vanregen-root :is(
+  .calc-result strong,
+  .sustainability-counter strong,
+  .rare-earth-element-symbol,
+  .rare-earth-element-number,
+  .ewaste-material-number,
+  .service-flow-number,
+  .ewaste-benefits article > span,
+  .impact-card strong,
+  .impact-value,
+  .project-card > span
+) {
+  font-family: 'Space Grotesk', sans-serif !important;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 700px) {
+  #vanregen-root .hero h1 {
+    font-size: clamp(36px, 10.5vw, 44px) !important;
+    line-height: 1.06 !important;
+  }
+
+  #vanregen-root main > section:not(.hero) h2,
+  #vanregen-root .wordpress-content h2,
+  #vanregen-root .projects-content h2 {
+    font-size: clamp(32px, 8.5vw, 40px) !important;
+    line-height: 1.16 !important;
+  }
+
+  #vanregen-root :is(p, li) {
+    font-size: 16px;
+    line-height: 1.65;
+  }
+
+  #vanregen-root .main-nav {
+    font-size: 15px;
+  }
+
+  .related-services {
+    padding-inline: 7%;
+  }
+
+  .related-service-links {
+    grid-template-columns: 1fr;
+  }
+
+  .related-service-links a {
+    min-height: 82px;
+    padding: 17px;
+    gap: 13px;
+  }
+
+  .related-service-links a > span {
+    font-size: 15px;
+  }
+
+  .related-service-links a > svg:first-child {
+    width: 20px;
+    height: 20px;
+    padding: 12px;
   }
 }
