@@ -460,11 +460,53 @@ function vanregen_render_inquiry_details_meta_box($post) {
     if ($phone !== '') {
         echo '<p><a href="tel:' . esc_attr(preg_replace('/[^\d+]/', '', $phone)) . '">' . esc_html($phone) . '</a></p>';
     }
+    $attachment = get_post_meta($post->ID, 'vanregen_inquiry_attachment', true);
+    if (is_array($attachment) && !empty($attachment['name'])) {
+        $download_url = wp_nonce_url(
+            add_query_arg(array('action' => 'vanregen_download_inquiry_attachment', 'inquiry_id' => $post->ID), admin_url('admin-post.php')),
+            'vanregen_download_inquiry_attachment_' . $post->ID
+        );
+        echo '<p><strong>' . esc_html__('Attachment:', 'vanregen-content') . '</strong> <a href="' . esc_url($download_url) . '">' . esc_html($attachment['name']) . '</a></p>';
+    }
     echo '<hr><p><strong>' . esc_html__('Email delivery:', 'vanregen-content') . '</strong> ' . esc_html($status_labels[$status] ?? __('Unknown for older inquiry', 'vanregen-content')) . '</p>';
     if ($error !== '') {
         echo '<p class="description">' . esc_html($error) . '</p>';
     }
 }
+
+function vanregen_download_inquiry_attachment() {
+    $post_id = isset($_GET['inquiry_id']) ? absint($_GET['inquiry_id']) : 0;
+    $post = get_post($post_id);
+    if (!$post || $post->post_type !== 'vanregen_inquiry' || !current_user_can('edit_post', $post_id)) {
+        wp_die(esc_html__('You do not have permission to access this attachment.', 'vanregen-content'), '', array('response' => 403));
+    }
+    check_admin_referer('vanregen_download_inquiry_attachment_' . $post_id);
+    $attachment = get_post_meta($post_id, 'vanregen_inquiry_attachment', true);
+    $chunks = get_post_meta($post_id, 'vanregen_inquiry_attachment_data', false);
+    if (!is_array($attachment) || empty($attachment['name']) || !is_string($attachment['name'])
+        || empty($attachment['hash']) || !is_string($attachment['hash'])
+        || empty($attachment['size']) || empty($attachment['chunks'])
+        || count($chunks) !== (int) $attachment['chunks']
+        || count(array_filter($chunks, 'is_string')) !== count($chunks)) {
+        wp_die(esc_html__('The attachment could not be found or is damaged.', 'vanregen-content'), '', array('response' => 404));
+    }
+    $contents = base64_decode(implode('', $chunks), true);
+    if ($contents === false || strlen($contents) !== (int) $attachment['size'] || !hash_equals($attachment['hash'], hash('sha256', $contents))) {
+        wp_die(esc_html__('The attachment could not be found or is damaged.', 'vanregen-content'), '', array('response' => 404));
+    }
+    $name = sanitize_file_name($attachment['name']);
+    if ($name === '') {
+        wp_die(esc_html__('The attachment filename is invalid.', 'vanregen-content'), '', array('response' => 404));
+    }
+    nocache_headers();
+    header('Content-Type: application/octet-stream');
+    header('Content-Disposition: attachment; filename="' . $name . '"');
+    header('Content-Length: ' . strlen($contents));
+    header('X-Content-Type-Options: nosniff');
+    echo $contents;
+    exit;
+}
+add_action('admin_post_vanregen_download_inquiry_attachment', 'vanregen_download_inquiry_attachment');
 
 function vanregen_inquiry_reply_transient_key($post_id) {
     return 'vanregen_reply_' . get_current_user_id() . '_' . (int) $post_id;
@@ -1230,7 +1272,7 @@ function vanregen_render_smtp_settings_page() {
     echo '<tr><th scope="row"><label for="vanregen_smtp_password">' . esc_html__('Google app password', 'vanregen-content') . '</label></th><td><input class="regular-text" type="password" id="vanregen_smtp_password" name="vanregen_smtp_settings[password]" value="" autocomplete="new-password"><p class="description">' . esc_html($settings['password'] !== '' ? 'A password is saved. Leave this blank to keep it.' : 'Generate this in Google Account > Security > 2-Step Verification > App passwords.', 'vanregen-content') . '</p></td></tr>';
     echo '<tr><th scope="row"><label for="vanregen_smtp_from_email">' . esc_html__('From email', 'vanregen-content') . '</label></th><td><input class="regular-text" type="email" id="vanregen_smtp_from_email" name="vanregen_smtp_settings[from_email]" value="' . esc_attr($settings['from_email']) . '"></td></tr>';
     echo '<tr><th scope="row"><label for="vanregen_smtp_from_name">' . esc_html__('From name', 'vanregen-content') . '</label></th><td><input class="regular-text" type="text" id="vanregen_smtp_from_name" name="vanregen_smtp_settings[from_name]" value="' . esc_attr($settings['from_name']) . '"></td></tr>';
-    echo '<tr><th scope="row"><label for="vanregen_smtp_notification_email">' . esc_html__('Inquiry notification recipient', 'vanregen-content') . '</label></th><td><input class="regular-text" type="email" id="vanregen_smtp_notification_email" name="vanregen_smtp_settings[notification_email]" value="' . esc_attr($settings['notification_email']) . '"><p class="description">' . esc_html__('Contact and Quote inquiries are emailed here after they are saved in WordPress.', 'vanregen-content') . '</p></td></tr>';
+    echo '<tr><th scope="row"><label for="vanregen_smtp_notification_email">' . esc_html__('Inquiry notification recipient', 'vanregen-content') . '</label></th><td><input class="regular-text" type="email" id="vanregen_smtp_notification_email" name="vanregen_smtp_settings[notification_email]" value="' . esc_attr($settings['notification_email']) . '"><p class="description">' . esc_html__('Contact inquiries are emailed here. Quote inquiries and their attachments are emailed to info@vanregen.in.', 'vanregen-content') . '</p></td></tr>';
     echo '</tbody></table>';
     submit_button();
     echo '</form>';
@@ -1244,7 +1286,7 @@ function vanregen_render_smtp_settings_page() {
     echo '</div>';
 }
 
-function vanregen_send_mail($recipient, $subject, $body, $reply_to = '') {
+function vanregen_send_mail($recipient, $subject, $body, $reply_to = '', $attachments = array()) {
     $recipient = sanitize_email($recipient);
     if (!is_email($recipient)) {
         return array('sent' => false, 'error' => __('No valid notification recipient is configured.', 'vanregen-content'));
@@ -1265,7 +1307,7 @@ function vanregen_send_mail($recipient, $subject, $body, $reply_to = '') {
     if (is_email($reply_to)) {
         $headers[] = 'Reply-To: <' . $reply_to . '>';
     }
-    $sent = wp_mail($recipient, $subject, $body, $headers);
+    $sent = wp_mail($recipient, $subject, $body, $headers, $attachments);
     remove_action('wp_mail_failed', $capture_error);
 
     return array(
@@ -3303,6 +3345,10 @@ function vanregen_register_impact_metrics_meta() {
 function vanregen_create_inquiry(WP_REST_Request $request) {
     $data = $request->get_json_params();
     if (!is_array($data)) {
+        $payload = $request->get_param('payload');
+        $data = is_string($payload) ? json_decode($payload, true) : null;
+    }
+    if (!is_array($data)) {
         return new WP_Error('invalid_request', __('Please submit the form again.', 'vanregen-content'), array('status' => 400));
     }
 
@@ -3396,6 +3442,50 @@ function vanregen_create_inquiry(WP_REST_Request $request) {
     if (get_transient($rate_key)) {
         return new WP_Error('rate_limited', __('Please wait a few minutes before sending another inquiry.', 'vanregen-content'), array('status' => 429));
     }
+
+    $files = $request->get_file_params();
+    $attachment = null;
+    if (!empty($files)) {
+        $file = $files['attachment'] ?? null;
+        if ($request_type !== 'quote' || count($files) !== 1 || !is_array($file)
+            || !isset($file['error'], $file['tmp_name'], $file['name']) || !is_int($file['error'])
+            || !is_string($file['tmp_name']) || !is_string($file['name'])) {
+            return new WP_Error('invalid_attachment', __('Please select one valid attachment for your quote.', 'vanregen-content'), array('status' => 422));
+        }
+        if ((int) $file['error'] !== UPLOAD_ERR_OK) {
+            return new WP_Error('attachment_upload_failed', __('The attachment could not be uploaded. Please select a file no larger than 2 MB and try again.', 'vanregen-content'), array('status' => 422));
+        }
+        $size = is_uploaded_file($file['tmp_name']) ? filesize($file['tmp_name']) : false;
+        if ($size === false || $size < 1 || $size > 2 * 1024 * 1024) {
+            return new WP_Error('invalid_attachment_size', __('The attachment must be non-empty and no larger than 2 MB.', 'vanregen-content'), array('status' => 422));
+        }
+        $allowed_types = array(
+            'pdf' => 'application/pdf',
+            'doc' => 'application/msword',
+            'docx' => 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+            'xls' => 'application/vnd.ms-excel',
+            'xlsx' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            'jpg|jpeg' => 'image/jpeg',
+            'png' => 'image/png',
+            'webp' => 'image/webp',
+        );
+        $filename = sanitize_file_name($file['name']);
+        $file_type = wp_check_filetype_and_ext($file['tmp_name'], $filename, $allowed_types);
+        if ($filename === '' || empty($file_type['ext']) || empty($file_type['type']) || !empty($file_type['proper_filename'])) {
+            return new WP_Error('invalid_attachment_type', __('Please attach a PDF, Word, Excel, JPG, PNG or WebP file.', 'vanregen-content'), array('status' => 422));
+        }
+        $contents = file_get_contents($file['tmp_name']);
+        if ($contents === false || strlen($contents) !== $size) {
+            return new WP_Error('attachment_read_failed', __('The attachment could not be read. Please try again.', 'vanregen-content'), array('status' => 500));
+        }
+        $attachment = array(
+            'name' => $filename,
+            'size' => $size,
+            'hash' => hash('sha256', $contents),
+            'data' => str_split(base64_encode($contents), 65536),
+        );
+    }
+
     set_transient($rate_key, 1, 60);
 
     $submitted_at = current_time('mysql');
@@ -3455,6 +3545,29 @@ function vanregen_create_inquiry(WP_REST_Request $request) {
         return new WP_Error('save_failed', __('Your inquiry could not be saved. Please try again.', 'vanregen-content'), array('status' => 500));
     }
 
+    if ($attachment) {
+        $metadata = array(
+            'name' => $attachment['name'],
+            'size' => $attachment['size'],
+            'hash' => $attachment['hash'],
+            'chunks' => count($attachment['data']),
+        );
+        $attachment_saved = (bool) add_post_meta($inquiry_id, 'vanregen_inquiry_attachment', wp_slash($metadata), true);
+        foreach ($attachment['data'] as $chunk) {
+            if (!$attachment_saved || !add_post_meta($inquiry_id, 'vanregen_inquiry_attachment_data', $chunk)) {
+                $attachment_saved = false;
+                break;
+            }
+        }
+        if (!$attachment_saved) {
+            if (!wp_delete_post($inquiry_id, true)) {
+                error_log('Van Regen: could not remove inquiry ' . $inquiry_id . ' after attachment storage failed.');
+            }
+            delete_transient($rate_key);
+            return new WP_Error('attachment_save_failed', __('Your attachment could not be saved. Please try again.', 'vanregen-content'), array('status' => 500));
+        }
+    }
+
     update_post_meta($inquiry_id, 'vanregen_inquiry_type', $request_type);
     update_post_meta($inquiry_id, 'vanregen_inquiry_name', $name);
     update_post_meta($inquiry_id, 'vanregen_inquiry_company', $company);
@@ -3464,7 +3577,7 @@ function vanregen_create_inquiry(WP_REST_Request $request) {
     update_post_meta($inquiry_id, 'vanregen_inquiry_request_summary', implode('; ', $request_summary));
 
     $smtp_settings = vanregen_get_smtp_settings();
-    $recipient = $smtp_settings['notification_email'];
+    $recipient = $request_type === 'quote' ? 'info@vanregen.in' : $smtp_settings['notification_email'];
     $subject_context = $request_type === 'quote' ? implode(', ', $service_names) : __('Contact', 'vanregen-content');
     $subject = sprintf(__('Website %1$s inquiry: %2$s', 'vanregen-content'), ucfirst($request_type), $subject_context);
     $admin_inquiry_url = admin_url('post.php?post=' . (int) $inquiry_id . '&action=edit');
@@ -3474,7 +3587,12 @@ function vanregen_create_inquiry(WP_REST_Request $request) {
         $submitted_at,
         $admin_inquiry_url
     );
-    $mail_result = vanregen_send_mail($recipient, $subject, $mail_body, $email);
+    if ($attachment && (!is_uploaded_file($file['tmp_name']) || !is_readable($file['tmp_name']))) {
+        $mail_result = array('sent' => false, 'error' => __('The saved attachment could not be prepared for email.', 'vanregen-content'));
+    } else {
+        $mail_attachments = $attachment ? array($attachment['name'] => $file['tmp_name']) : array();
+        $mail_result = vanregen_send_mail($recipient, $subject, $mail_body, $email, $mail_attachments);
+    }
     $email_sent = (bool) $mail_result['sent'];
     update_post_meta($inquiry_id, 'vanregen_inquiry_email_status', $email_sent
         ? 'sent'

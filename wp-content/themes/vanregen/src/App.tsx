@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useRef, useState, type FormEvent } from 'react';
+import { Fragment, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import defaultLogo from '../assets/images/van-regen-logo.webp';
 import {
   ArrowRight,
@@ -1123,39 +1123,33 @@ function getEmbeddedVideoUrl(url: string): string | null {
   return null;
 }
 
-function MediaCarousel({ title, media }: { title: string; media: MediaItem[] }) {
+function MediaCarousel({ title, media, prefersReducedMotion }: { title: string; media: MediaItem[]; prefersReducedMotion: boolean }) {
   const [index, setIndex] = useState(0);
-  const [isAutoPlaying, setIsAutoPlaying] = useState(() => !window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  const [isFocused, setIsFocused] = useState(false);
   const touchStart = useRef<{ x: number; y: number } | null>(null);
-  const autoPlayTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const activeIndex = Math.min(index, media.length - 1);
   const move = (offset: number) => {
     setIndex((current) => (Math.min(current, media.length - 1) + offset + media.length) % media.length);
-    setIsAutoPlaying(false);
-    if (autoPlayTimerRef.current) clearTimeout(autoPlayTimerRef.current);
   };
 
   useEffect(() => {
-    if (!isAutoPlaying || media.length < 2) return;
-    autoPlayTimerRef.current = setTimeout(() => {
+    if (prefersReducedMotion || isFocused || media.length < 2) return;
+    const timer = setTimeout(() => {
       setIndex((current) => (current + 1) % media.length);
-    }, 6000);
-    return () => {
-      if (autoPlayTimerRef.current) clearTimeout(autoPlayTimerRef.current);
-    };
-  }, [index, isAutoPlaying, media.length]);
-
-  const handleMouseEnter = () => setIsAutoPlaying(false);
-  const handleMouseLeave = () => setIsAutoPlaying(!window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    }, 3000);
+    return () => clearTimeout(timer);
+  }, [index, isFocused, media.length, prefersReducedMotion]);
 
   return <div
     className="media-carousel"
     role="region"
     aria-roledescription="carousel"
-    aria-label={`${title} media`}
+    aria-label={`${title} media${media.length > 1 ? '; use arrow keys to navigate' : ''}`}
     tabIndex={0}
-    onMouseEnter={handleMouseEnter}
-    onMouseLeave={handleMouseLeave}
+    onFocus={() => setIsFocused(true)}
+    onBlur={(event) => {
+      if (!event.currentTarget.contains(event.relatedTarget)) setIsFocused(false);
+    }}
     onKeyDown={(event) => {
       if (media.length < 2) return;
       if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
@@ -1192,6 +1186,8 @@ function MediaCarousel({ title, media }: { title: string; media: MediaItem[] }) 
         >
           {item.type === 'photo'
             ? <img src={item.url} alt={item.alt || `${title} photo ${itemIndex + 1}`} loading={itemIndex === 0 ? 'eager' : 'lazy'} draggable={false} />
+            : itemIndex !== activeIndex
+              ? null
             : getEmbeddedVideoUrl(item.url)
               ? <iframe
                   src={getEmbeddedVideoUrl(item.url) ?? undefined}
@@ -1205,26 +1201,6 @@ function MediaCarousel({ title, media }: { title: string; media: MediaItem[] }) 
         </div>)}
       </div>
     </div>
-    {media.length > 1 && <div className="media-carousel-controls">
-      <button type="button" onClick={() => move(-1)} aria-label="Previous media"><ChevronLeft size={22} aria-hidden="true" /></button>
-      <div className="carousel-dots" role="tablist" aria-label="Media carousel indicators">
-        {media.map((_, i) => (
-          <button
-            key={i}
-            role="tab"
-            aria-selected={i === activeIndex}
-            aria-label={`Show media ${i + 1}`}
-            className={`carousel-dot ${i === activeIndex ? 'is-active' : ''}`}
-            onClick={() => {
-              setIndex(i);
-              setIsAutoPlaying(false);
-              if (autoPlayTimerRef.current) clearTimeout(autoPlayTimerRef.current);
-            }}
-          />
-        ))}
-      </div>
-      <button type="button" onClick={() => move(1)} aria-label="Next media"><ChevronRight size={22} aria-hidden="true" /></button>
-    </div>}
   </div>;
 }
 
@@ -1280,10 +1256,6 @@ async function getJson<T>(path: string): Promise<T> {
   const response = await fetch(`${api.restUrl}${path}`, { cache: 'no-store', headers: { Accept: 'application/json' } });
   if (!response.ok) throw new Error(`WordPress returned ${response.status}.`);
   return response.json() as Promise<T>;
-}
-
-function isMobileNavigation(): boolean {
-  return window.matchMedia('(max-width: 850px)').matches;
 }
 
 function PageScrollbar() {
@@ -1427,11 +1399,10 @@ function App() {
   const isProjectPost = api?.postType === 'projects';
   const isPost = api?.postType === 'post';
   const isServiceDetail = isServicePost || Boolean(servicePageSlugs[slug]);
-  const [menuOpen, setMenuOpen] = useState(false);
   const [servicesMenuOpen, setServicesMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
-  const menuHomeRef = useRef<HTMLAnchorElement>(null);
-  const suppressMenuFocus = useRef(false);
+  const headerRef = useRef<HTMLElement>(null);
+  const servicesMenuButtonRef = useRef<HTMLButtonElement>(null);
   const [prefersReducedMotion, setPrefersReducedMotion] = useState(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   const [page, setPage] = useState<WordPressPage | null>(null);
   const [servicePage, setServicePage] = useState<WordPressItem | null>(null);
@@ -1452,6 +1423,7 @@ function App() {
   const [formState, setFormState] = useState<'idle' | 'sending' | 'sent' | 'error'>('idle');
   const [formError, setFormError] = useState('');
   const [formSuccessMessage, setFormSuccessMessage] = useState('Your inquiry was received.');
+  const attachmentRef = useRef<HTMLInputElement>(null);
   const [inquiry, setInquiry] = useState<Inquiry>(() => ({
     name: '',
     company: '',
@@ -1464,19 +1436,29 @@ function App() {
     ...readInquiryPrefill(),
   }));
 
+  useLayoutEffect(() => {
+    const header = headerRef.current;
+    const shell = header?.parentElement;
+    if (!header || !shell) return;
+    const updateHeight = () => shell.style.setProperty('--navigation-height', `${header.offsetHeight}px`);
+    updateHeight();
+    const observer = new ResizeObserver(updateHeight);
+    observer.observe(header);
+    return () => {
+      observer.disconnect();
+      shell.style.removeProperty('--navigation-height');
+    };
+  }, []);
+
   useEffect(() => {
-    if (!menuOpen) return;
+    if (!servicesMenuOpen) return;
     const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape' || isMobileNavigation()) return;
-      setMenuOpen(false);
+      if (event.key !== 'Escape') return;
       setServicesMenuOpen(false);
-      suppressMenuFocus.current = true;
-      menuHomeRef.current?.focus();
-      suppressMenuFocus.current = false;
+      servicesMenuButtonRef.current?.focus();
     };
     const closeOnOutsideClick = (event: PointerEvent) => {
-      if (!isMobileNavigation() && event.target instanceof Node && !menuRef.current?.contains(event.target)) {
-        setMenuOpen(false);
+      if (event.target instanceof Node && !menuRef.current?.contains(event.target)) {
         setServicesMenuOpen(false);
       }
     };
@@ -1486,7 +1468,7 @@ function App() {
       window.removeEventListener('keydown', closeOnEscape);
       document.removeEventListener('pointerdown', closeOnOutsideClick);
     };
-  }, [menuOpen]);
+  }, [servicesMenuOpen]);
 
   useEffect(() => {
     if (!['contact', 'contact-quote'].includes(slug) || !new URLSearchParams(window.location.search).has('message')) return;
@@ -1499,7 +1481,6 @@ function App() {
   }, [prefersReducedMotion, slug]);
 
   useEffect(() => {
-    setMenuOpen(false);
     setServicesMenuOpen(false);
     if (window.location.hash) window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}`);
     const previousScrollRestoration = window.history.scrollRestoration;
@@ -1755,13 +1736,22 @@ function App() {
             request_type: 'contact',
             ...(contextService ? { context_service: contextService } : {}),
           };
+      const attachment = slug === 'contact-quote' ? attachmentRef.current?.files?.[0] : undefined;
+      if (attachment && attachment.size > 2 * 1024 * 1024) {
+        throw new Error('The attachment must be 2 MB or smaller.');
+      }
+      const formData = attachment ? new FormData() : null;
+      if (formData && attachment) {
+        formData.append('payload', JSON.stringify(requestPayload));
+        formData.append('attachment', attachment);
+      }
       const response = await fetch(`${api?.restUrl ?? '/wp-json/'}vanregen/v1/inquiries`, {
         method: 'POST',
         headers: {
-          'Content-Type': 'application/json',
+          ...(formData ? {} : { 'Content-Type': 'application/json' }),
           ...(api?.restNonce ? { 'X-WP-Nonce': api.restNonce } : {}),
         },
-        body: JSON.stringify(requestPayload),
+        body: formData ?? JSON.stringify(requestPayload),
       });
       const result = await response.json() as { message?: string };
       if (!response.ok) throw new Error(result.message ?? 'Your request could not be sent. Please try again.');
@@ -1962,16 +1952,14 @@ function App() {
           <a className="topline-quote" href={pageUrl('contact-quote')}>Ask a Quote <ArrowUpRight size={13} /></a>
         </span>
       </div>
-      <header className={`site-header${headerOverMedia ? ' site-header-over-media' : ''}`}>
-        <div ref={menuRef} className="menu-container" onPointerEnter={(event) => { if (event.pointerType === 'mouse' && !isMobileNavigation()) setMenuOpen(true); }} onPointerLeave={(event) => { if (event.pointerType === 'mouse' && !isMobileNavigation()) { setMenuOpen(false); setServicesMenuOpen(false); } }} onBlur={(event) => { if (!isMobileNavigation() && !event.currentTarget.contains(event.relatedTarget)) { setMenuOpen(false); setServicesMenuOpen(false); } }}>
-          <a ref={menuHomeRef} className="menu-logo-home" href={pageUrl('home')} aria-label="Go to home page" onFocus={() => { if (!suppressMenuFocus.current) setMenuOpen(true); }}>
+      <header ref={headerRef} className={`site-header${headerOverMedia ? ' site-header-over-media' : ''}`}>
+        <div ref={menuRef} className="menu-container" onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setServicesMenuOpen(false); }}>
+          <a className="menu-logo-home" href={pageUrl('home')} aria-label="Go to home page">
             <span className="nav-menu-icon" aria-hidden="true"><img className="brand-logo" src={api?.logoUrl || defaultLogo} alt="" width={768} height={768} decoding="async" /></span>
+            <span className="nav-brand-name">Van Regen</span>
           </a>
-          <button className="menu-toggle" type="button" aria-label={menuOpen ? 'Close menu' : 'Open menu'} aria-expanded={menuOpen} aria-controls="main-navigation" onClick={() => { setMenuOpen(!menuOpen); setServicesMenuOpen(false); }}>
-            <span className="nav-menu-icon" aria-hidden="true"><img className="brand-logo" src={api?.logoUrl || defaultLogo} alt="" width={768} height={768} decoding="async" /></span>
-          </button>
-          <nav id="main-navigation" className={`main-nav${menuOpen ? ' is-open' : ''}`} aria-label="Main navigation">
-            <a className="mobile-home-link" href={pageUrl('home')} aria-current={isHome ? 'page' : undefined} onClick={() => { if (isMobileNavigation()) { setMenuOpen(false); setServicesMenuOpen(false); } }}>Home</a>
+          <nav id="main-navigation" className="main-nav" aria-label="Main navigation">
+            <a className="mobile-home-link" href={pageUrl('home')} aria-current={isHome ? 'page' : undefined} onClick={() => setServicesMenuOpen(false)}>Home</a>
             {headerNavigationItems.map((item) => {
               const children = (item.children ?? []).filter((child) => !isHomeNavigation(child));
               const label = cleanText(item.title);
@@ -1990,27 +1978,23 @@ function App() {
                 return <div
                   className={`nav-services${servicesMenuOpen ? ' is-open' : ''}${isServiceDetail ? ' is-current' : ''}`}
                   key={item.id}
-                  onPointerEnter={(event) => { if (event.pointerType === 'mouse' && !isMobileNavigation()) setServicesMenuOpen(true); }}
+                  onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setServicesMenuOpen(false); }}
                 >
                   <button
+                    ref={servicesMenuButtonRef}
                     className="services-menu-toggle services-menu-label"
                     type="button"
-                    aria-label="Open services menu"
                     aria-expanded={servicesMenuOpen}
-                    onClick={(event) => {
-                      event.preventDefault();
-                      event.stopPropagation();
-                      setMenuOpen(true);
-                      setServicesMenuOpen((current) => !current);
-                    }}
+                    aria-controls="services-navigation"
+                    onClick={() => setServicesMenuOpen((current) => !current)}
                   >
                     <span>{label}</span>
                     <ChevronDown size={14} />
                   </button>
-                  <div className="services-dropdown">{effectiveChildren.map((child) => <a key={child.id} href={child.url} target={child.target || undefined} onClick={() => { setServicesMenuOpen(false); setMenuOpen(false); }}>{cleanText(child.title)} <ArrowUpRight size={13} /></a>)}</div>
+                  <div id="services-navigation" className="services-dropdown">{effectiveChildren.map((child) => <a key={child.id} href={child.url} target={child.target || undefined} onClick={() => setServicesMenuOpen(false)}>{cleanText(child.title)} <ArrowUpRight size={13} /></a>)}</div>
                 </div>;
               }
-              return <a key={item.id} href={item.url} target={item.target || undefined} onClick={() => { setServicesMenuOpen(false); setMenuOpen(false); }}>{label}</a>;
+              return <a key={item.id} href={item.url} target={item.target || undefined} onClick={() => setServicesMenuOpen(false)}>{label}</a>;
             })}
           </nav>
         </div>
@@ -2046,7 +2030,7 @@ function App() {
       ) : (
         <main className="inner-page">
           {slug === 'projects' ? null : slug === 'social-impact' && socialImpactHeroGallery.length > 0
-            ? <section className="hero social-impact-hero"><MediaCarousel title={socialImpactHeroHeading} media={socialImpactHeroGallery} /><div className="hero-content"><p className="eyebrow light"><span /> {socialImpactEyebrow}</p><h1>{socialImpactHeroHeading}</h1><p className="hero-copy">{socialImpactHeroSummary}</p><div className="hero-actions"><button type="button" className="button button-lime" onClick={() => document.getElementById('social-impact-metrics')?.scrollIntoView({ behavior: prefersReducedMotion ? 'auto' : 'smooth', block: 'start' })}>{socialImpactExploreLabel}</button><button type="button" className="button button-ghost" onClick={() => document.getElementById('impact-partnership')?.scrollIntoView({ behavior: prefersReducedMotion ? 'auto' : 'smooth', block: 'start' })}>{socialImpactPartnerLabel}</button></div></div></section>
+            ? <section className="hero social-impact-hero"><MediaCarousel title={socialImpactHeroHeading} media={socialImpactHeroGallery} prefersReducedMotion={prefersReducedMotion} /><div className="hero-content"><p className="eyebrow light"><span /> {socialImpactEyebrow}</p><h1>{socialImpactHeroHeading}</h1><p className="hero-copy">{socialImpactHeroSummary}</p><div className="hero-actions"><button type="button" className="button button-lime" onClick={() => document.getElementById('social-impact-metrics')?.scrollIntoView({ behavior: prefersReducedMotion ? 'auto' : 'smooth', block: 'start' })}>{socialImpactExploreLabel}</button><button type="button" className="button button-ghost" onClick={() => document.getElementById('impact-partnership')?.scrollIntoView({ behavior: prefersReducedMotion ? 'auto' : 'smooth', block: 'start' })}>{socialImpactPartnerLabel}</button></div></div></section>
             : usesMediaHero
             ? <section className={`hero service-hero${slug === 'services' ? ' service-directory-hero' : ''}${isServiceDetail ? ' service-detail-hero' : ''}${slug === 'rare-earth-minerals' ? ' rare-earth-hero' : ''}`}>
                 {isServiceDetail
@@ -2259,6 +2243,10 @@ function App() {
                 <button className="inquiry-product-add" type="button" disabled={!canAddInquiryService} onClick={addInquiryService}>+ Add another service</button>
               </div>}
               <label htmlFor="inquiry-message">How can we help?<textarea id="inquiry-message" required rows={5} value={inquiry.message} onChange={(event) => updateInquiry('message', event.target.value)} /></label>
+              {slug === 'contact-quote' && <label htmlFor="inquiry-attachment">Attachment (optional)
+                <input ref={attachmentRef} id="inquiry-attachment" type="file" accept=".pdf,.doc,.docx,.xls,.xlsx,.jpg,.jpeg,.png,.webp" aria-describedby="inquiry-attachment-note" />
+                <span id="inquiry-attachment-note">PDF, Word, Excel, JPG, PNG or WebP; maximum 2 MB.</span>
+              </label>}
               <label className="honeypot" aria-hidden="true">Leave this field empty<input tabIndex={-1} autoComplete="off" value={inquiry.website} onChange={(event) => updateInquiry('website', event.target.value)} /></label>
               <label className="consent"><input required type="checkbox" checked={inquiry.consent} onChange={(event) => updateInquiry('consent', event.target.checked)} /><span>I agree to be contacted about this inquiry.</span></label>
               {formError && <p className="form-error" role="alert">{formError}</p>}

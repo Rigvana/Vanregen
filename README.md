@@ -107,13 +107,13 @@ Gallery items are stored in post meta as `vanregen_hero_gallery`, and exposed th
 ]
 ```
 
-The carousel supports previous/next controls, keyboard arrows, touch swipes, and reduced-motion behavior.
+The hero carousel advances automatically every three seconds without navigation buttons. Keyboard arrows and touch swipes can change slides; automatic advancement pauses while the carousel has keyboard focus or reduced motion is enabled.
 
 ## Navigation and services
 
-The header opens from the logo on desktop by hover or keyboard focus, and from the menu button on mobile.
+The sticky header keeps navigation visible on desktop and mobile.
 
-- Home is omitted from the header menu.
+- Home is available from the logo and the header menu.
 - The footer uses the configured WordPress menu.
 - Published service records appear in the default menu.
 - Custom menu children become dropdown links.
@@ -123,7 +123,7 @@ The header opens from the logo on desktop by hover or keyboard focus, and from t
   - IT Asset Disposition and Buyback Solutions
   - Secure Data Destruction and IT Asset Sanitisation
   - E-Waste Recycling
-- Escape, outside click, and link selection close the desktop menu.
+- Escape, outside click, and link selection close the Services submenu.
 
 ## Quote products
 
@@ -135,6 +135,7 @@ Contact and quote submissions appear under **Website Inquiries**.
 
 - SMTP delivery can be configured under **Van Regen SMTP**.
 - Inquiries remain stored in WordPress if email delivery fails.
+- Quote requests and their optional PDF, Word, Excel, JPG, PNG, or WebP attachments (up to 2 MB) are emailed to info@vanregen.in. Authorized users can also download attachments from the saved inquiry; they are not publicly accessible.
 - Sent replies are recorded on the inquiry.
 - Customer responses arrive in the configured email inbox.
 
@@ -149,6 +150,12 @@ The theme uses local and third-party assets included under:
 Included 3D sources include Poly Haven, Mint, Grab3D, and Innerscene models used under their supplied licenses. Procedural geometry remains available as a fallback.
 
 ## Testing
+
+With local WordPress configured, run the inquiry attachment validation checks with:
+
+```powershell
+php wp-content\plugins\vanregen-content\tests\inquiry-attachments.php
+```
 
 ### Local URL checks
 
