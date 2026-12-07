@@ -6389,6 +6389,134 @@ main > section,
 #vanregen-root .site-footer {
   padding: 0 var(--site-gutter) 28px;
 }
+
+/* Keep project media fluid as the page moves between wide, tablet and phone layouts. */
+#vanregen-root .project-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
+  gap: clamp(16px, 2.2vw, 28px);
+}
+
+#vanregen-root .project-grid .project-card {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+#vanregen-root .project-grid .project-card-image {
+  width: 100%;
+  height: auto;
+  min-height: 0;
+  aspect-ratio: 16 / 10;
+  object-fit: cover;
+  border-radius: 10px 10px 0 0;
+}
+
+#vanregen-root .project-grid .project-card-copy {
+  min-width: 0;
+  min-height: 0;
+  padding: clamp(24px, 3vw, 38px);
+  flex: 1;
+  justify-content: flex-start;
+  border-left: 0;
+  border-radius: 0 0 10px 10px;
+}
+
+#vanregen-root .project-grid .project-card-copy h3,
+#vanregen-root .project-grid .project-card-copy p {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+#vanregen-root .project-gallery-groups {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
+  gap: clamp(14px, 2vw, 24px);
+}
+
+#vanregen-root .project-gallery-card {
+  width: 100%;
+  min-width: 0;
+  min-height: 0;
+  aspect-ratio: 4 / 3;
+}
+
+#vanregen-root .project-gallery-card img {
+  object-fit: cover;
+}
+
+#vanregen-root .detail-featured-image,
+#vanregen-root .photo-carousel,
+#vanregen-root .photo-carousel-viewport,
+#vanregen-root .photo-carousel-track,
+#vanregen-root .photo-carousel-slide {
+  min-width: 0;
+  width: 100%;
+}
+
+#vanregen-root .detail-featured-image img {
+  max-height: min(62vh, 620px);
+  object-fit: contain;
+}
+
+#vanregen-root .photo-carousel-viewport {
+  aspect-ratio: 16 / 9;
+  max-height: min(68vh, 720px);
+}
+
+#vanregen-root .photo-carousel-slide img {
+  object-fit: contain;
+}
+
+#vanregen-root .gallery-modal {
+  padding: clamp(8px, 3vw, 32px);
+}
+
+#vanregen-root .gallery-modal-panel {
+  width: min(1100px, 100%);
+  height: min(84dvh, 760px);
+  max-height: calc(100dvh - 16px);
+}
+
+#vanregen-root .gallery-modal .photo-carousel-slide img {
+  object-fit: contain;
+}
+
+@media (max-width: 700px) {
+  #vanregen-root .project-list,
+  #vanregen-root .project-gallery-section {
+    padding-left: 5%;
+    padding-right: 5%;
+  }
+
+  #vanregen-root .project-grid,
+  #vanregen-root .project-gallery-groups {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  #vanregen-root .project-gallery-card {
+    aspect-ratio: 3 / 2;
+  }
+
+  #vanregen-root .photo-carousel-viewport {
+    aspect-ratio: 4 / 3;
+    max-height: 72dvh;
+  }
+
+  #vanregen-root .gallery-modal-panel {
+    height: min(78dvh, 680px);
+  }
+
+  #vanregen-root .gallery-modal-header {
+    padding: 12px 56px 12px 12px;
+  }
+
+  #vanregen-root .gallery-modal-header h2 {
+    max-width: calc(100vw - 96px);
+    overflow-wrap: anywhere;
+  }
+}
 #vanregen-root .footer-top {
   padding: 64px 0 48px;
   grid-template-columns: 1.1fr .8fr 1.25fr 1.15fr;
