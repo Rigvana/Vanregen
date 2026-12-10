@@ -39,6 +39,7 @@ $home_override = function () use ($id) {
 };
 try {
     update_post_meta($id, 'vanregen_global_brand_name', 'Parity test brand');
+    update_post_meta($id, 'vanregen_global_topline_cta', 'Retired header link');
     update_post_meta($id, 'vanregen_global_footer_credit', '');
     update_post_meta($id, 'vanregen_home_cta_button', 'Owner pickup label');
     add_filter('pre_option_page_on_front', $home_override);
@@ -46,6 +47,7 @@ try {
     expect_content($copy['brandName'] === 'Parity test brand' && $copy['footerCtaButton'] === 'Owner pickup label', 'Frontend configuration ignores owner-edited global fields.');
     expect_content(array_key_exists('footerCredit', $copy) && $copy['footerCredit'] === '', 'An intentionally empty field must not restore default copy.');
     expect_content(!array_key_exists('brandTagline', $copy), 'An unset field must remain distinguishable from an explicitly empty field.');
+    expect_content(!array_key_exists('toplineCta', $copy) && !array_key_exists('vanregen_global_topline_cta', vanregen_page_copy_fields('home')), 'Saved copy for the removed header link must not remain in the frontend contract or editor.');
     $shared = content_request(array('per_page' => 1))->get_data();
     expect_content($shared['site']['copy'] === $copy, 'Public API and initial theme configuration must use the same copy helper.');
     foreach ($shared['site']['legal_navigation'] as $link) {

@@ -900,7 +900,6 @@ function vanregen_enqueue_assets() {
         'brandName' => 'vanregen_global_brand_name',
         'brandTagline' => 'vanregen_global_brand_tagline',
         'toplineDescriptor' => 'vanregen_global_topline_descriptor',
-        'toplineCta' => 'vanregen_global_topline_cta',
         'footerStatement' => 'vanregen_global_footer_statement',
         'footerCta' => 'vanregen_global_footer_cta',
         'footerCredit' => 'vanregen_global_footer_credit',

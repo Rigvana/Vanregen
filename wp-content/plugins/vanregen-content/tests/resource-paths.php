@@ -23,11 +23,21 @@ function wp_insert_post($data, $return_error = false) {
         }
     }
     $data['ID'] = ++$GLOBALS['next_id'];
+    if ($data['post_type'] === 'vr_nav_item') {
+        $GLOBALS['navigation'][$data['ID']] = (object) $data;
+        return $data['ID'];
+    }
     $data['post_parent'] = $data['post_parent'] ?? 0;
     $GLOBALS['pages'][$parent_path . $data['post_name']] = (object) $data;
     return $data['ID'];
 }
 function get_posts($args) {
+    if (($args['post_type'] ?? '') === 'vr_nav_item') {
+        return array_values(array_filter($GLOBALS['navigation'] ?? array(), function ($item) use ($args) {
+            return in_array($item->post_status, (array) $args['post_status'], true)
+                && (!isset($args['title']) || $item->post_title === $args['title']);
+        }));
+    }
     return array();
 }
 function wp_kses_post($value) {
@@ -51,6 +61,10 @@ function get_page_by_path($path, $output, $type) {
 }
 function get_post_meta($id, $key, $single = false) {
     return $GLOBALS['meta'][$id][$key] ?? '';
+}
+function update_post_meta($id, $key, $value) {
+    $GLOBALS['meta'][$id][$key] = $value;
+    return true;
 }
 function metadata_exists($type, $id, $key) {
     return array_key_exists($key, $GLOBALS['meta'][$id] ?? array());
@@ -77,6 +91,10 @@ function wp_update_post($data, $return_error = false) {
     $GLOBALS['writes']++;
     if (($GLOBALS['fail_id'] ?? null) === $data['ID']) {
         return new WP_Error();
+    }
+    if (isset($GLOBALS['navigation'][$data['ID']])) {
+        $GLOBALS['navigation'][$data['ID']]->post_status = $data['post_status'];
+        return $data['ID'];
     }
     foreach ($GLOBALS['pages'] as $path => $page) {
         if ($page->ID === $data['ID']) {
@@ -220,4 +238,41 @@ vanregen_restore_canonical_service_videos();
 expect(get_post_meta(272, $video_key, true) === '', 'intentionally cleared canonical videos remain cleared');
 expect(!metadata_exists('post', 220, $video_key), 'intentionally cleared hero images do not restore legacy videos');
 
-echo "Resource path, failed-migration, service video and one-time seeding tests passed.\n";
+$GLOBALS['options'] = array();
+$GLOBALS['navigation'] = array();
+$GLOBALS['meta'] = array();
+vanregen_seed_navigation_items();
+expect(!in_array(home_url('/contact/'), array_column($GLOBALS['meta'], 'vanregen_nav_url'), true), 'fresh navigation seeds do not recreate the header Contact link');
+$GLOBALS['navigation'] = array(
+    501 => (object) array('ID' => 501, 'post_status' => 'publish', 'post_title' => 'Contact'),
+    502 => (object) array('ID' => 502, 'post_status' => 'publish', 'post_title' => 'Contact'),
+    503 => (object) array('ID' => 503, 'post_status' => 'publish', 'post_title' => 'Services'),
+);
+$GLOBALS['meta'] = array(
+    501 => array('vanregen_nav_group' => 'primary', 'vanregen_nav_url' => home_url('/contact/')),
+    502 => array('vanregen_nav_group' => 'footer', 'vanregen_nav_url' => home_url('/contact/')),
+    503 => array('vanregen_nav_group' => 'primary', 'vanregen_nav_url' => home_url('/services/')),
+);
+$GLOBALS['pages']['contact'] = page(504, 'contact', 'publish');
+$GLOBALS['fail_id'] = 501;
+$log = tempnam(sys_get_temp_dir(), 'vanregen-navigation-');
+expect($log !== false, 'navigation migration test log can be created');
+$original_log = ini_set('error_log', $log);
+try {
+    vanregen_retire_header_contact_navigation();
+    expect(!get_option('vanregen_header_contact_navigation_version'), 'failed navigation writes remain retryable');
+    expect(strpos(file_get_contents($log), 'retire header Contact navigation') !== false, 'failed navigation writes are logged');
+    unset($GLOBALS['fail_id']);
+    vanregen_retire_header_contact_navigation();
+    expect($GLOBALS['navigation'][501]->post_status === 'draft', 'existing primary Contact navigation is retired');
+    expect($GLOBALS['navigation'][502]->post_status === 'publish' && $GLOBALS['navigation'][503]->post_status === 'publish', 'footer and unrelated navigation remain published');
+    expect($GLOBALS['pages']['contact']->post_status === 'publish', 'the Contact page remains published');
+    $writes = $GLOBALS['writes'];
+    vanregen_retire_header_contact_navigation();
+    expect($GLOBALS['writes'] === $writes, 'the completed header migration does not write again');
+} finally {
+    ini_set('error_log', $original_log);
+    unlink($log);
+}
+
+echo "Resource path, failed-migration, service video, header navigation and one-time seeding tests passed.\n";

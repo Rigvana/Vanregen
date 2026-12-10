@@ -2174,7 +2174,6 @@ function App() {
         { id: 'about-us', title: 'About Us', url: pageUrl('about-us') },
         { id: 'sustainability', title: 'Sustainability', url: pageUrl('sustainability') },
         { id: 'resources', title: 'Resources', url: pageUrl('resources') },
-        { id: 'contact', title: 'Contact', url: pageUrl('contact') },
       ]);
   const navigationItems: NavigationItem[] = rawNavigationItems.map((item) => ({
     ...item,
@@ -2212,7 +2211,6 @@ function App() {
         <span>{siteCopy('companyName', 'VAN REGEN PRIVATE LIMITED')}</span>
         <span className="topline-right">
           <span>{siteCopy('toplineDescriptor', 'RESOURCE RECOVERY / INDUSTRIAL SERVICES')}</span>
-          <a className="topline-quote" href={pageUrl('contact-quote')}>{siteCopy('toplineCta', 'Request a Pickup')} <ArrowUpRight size={13} /></a>
         </span>
       </div>
       <header ref={headerRef} className={`site-header${headerOverMedia ? ' site-header-over-media' : ''}`}>

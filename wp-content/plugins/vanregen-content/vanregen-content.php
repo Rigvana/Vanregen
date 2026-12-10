@@ -810,7 +810,6 @@ function vanregen_page_copy_defaults() {
         'vanregen_global_brand_name' => 'VAN REGEN',
         'vanregen_global_brand_tagline' => 'RESPONSIBLE RESOURCE RECOVERY',
         'vanregen_global_topline_descriptor' => 'RESOURCE RECOVERY / INDUSTRIAL SERVICES',
-        'vanregen_global_topline_cta' => 'Start a conversation',
         'vanregen_global_footer_statement' => "Responsible resource recovery.\nEnterprise confidence.",
         'vanregen_global_footer_cta' => 'Start a conversation',
         'vanregen_global_footer_note' => '',
@@ -898,7 +897,6 @@ function vanregen_page_copy_fields($slug) {
             'vanregen_global_brand_name' => __('Brand wordmark', 'vanregen-content'),
             'vanregen_global_brand_tagline' => __('Brand tagline', 'vanregen-content'),
             'vanregen_global_topline_descriptor' => __('Top bar descriptor', 'vanregen-content'),
-            'vanregen_global_topline_cta' => __('Top bar link label', 'vanregen-content'),
             'vanregen_global_footer_statement' => __('Footer statement', 'vanregen-content'),
             'vanregen_global_footer_cta' => __('Footer link label', 'vanregen-content'),
             'vanregen_global_footer_credit' => __('Website credit', 'vanregen-content'),
@@ -3021,7 +3019,6 @@ function vanregen_seed_navigation_items() {
             'About Us' => '/about-us/',
             'Sustainability' => '/sustainability/',
             'Resources' => '/resources/',
-            'Contact' => '/contact/',
         ),
         'industries' => array(
             'IT & ITES' => '/industries/it-ites/',
@@ -4099,6 +4096,32 @@ function vanregen_restore_canonical_service_videos() {
 }
 add_action('init', 'vanregen_restore_canonical_service_videos', 36);
 
+function vanregen_retire_header_contact_navigation() {
+    if (get_option('vanregen_header_contact_navigation_version') === '1') {
+        return;
+    }
+
+    $succeeded = true;
+    $items = get_posts(array(
+        'post_type' => 'vr_nav_item',
+        'post_status' => 'publish',
+        'numberposts' => -1,
+    ));
+    foreach ($items as $item) {
+        if (get_post_meta($item->ID, 'vanregen_nav_group', true) !== 'primary'
+            || rtrim((string) get_post_meta($item->ID, 'vanregen_nav_url', true), '/') !== rtrim(home_url('/contact/'), '/')) {
+            continue;
+        }
+        if (!vanregen_content_write_succeeded(wp_update_post(array('ID' => $item->ID, 'post_status' => 'draft'), true), 'retire header Contact navigation')) {
+            $succeeded = false;
+        }
+    }
+    if ($succeeded) {
+        update_option('vanregen_header_contact_navigation_version', '1', false);
+    }
+}
+add_action('init', 'vanregen_retire_header_contact_navigation', 37);
+
 function vanregen_refresh_rewrite_rules() {
     $rewrite_version = '2026-12-10-service-routes-3';
     if (get_option('vanregen_rewrite_version') === $rewrite_version) {
@@ -4263,7 +4286,6 @@ function vanregen_get_frontend_copy() {
         'brandName' => 'global_brand_name',
         'brandTagline' => 'global_brand_tagline',
         'toplineDescriptor' => 'global_topline_descriptor',
-        'toplineCta' => 'global_topline_cta',
         'footerStatement' => 'global_footer_statement',
         'footerCta' => 'global_footer_cta',
         'footerCredit' => 'global_footer_credit',
