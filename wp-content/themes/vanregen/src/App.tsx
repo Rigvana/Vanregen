@@ -1,5 +1,7 @@
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import defaultLogo from '../assets/images/van-regen-logo.webp';
+import { deduplicateNavigation, resolvePageUrl } from './navigation';
+import { configuredCopy, contactValues } from './content';
 import {
   ArrowRight,
   ArrowUpRight,
@@ -15,12 +17,17 @@ import {
   FileCheck2,
   Factory,
   Gem,
+  GraduationCap,
   HardDrive,
+  HeartPulse,
   IndianRupee,
   Leaf,
   Laptop,
+  Landmark,
   Mail,
   MapPin,
+  Menu,
+  MessageCircle,
   Phone,
   Printer,
   PackageCheck,
@@ -62,16 +69,18 @@ type WordPressPage = {
   content: RenderedText;
   excerpt: RenderedText;
   link: string;
-  meta?: Record<string, string | string[]>;
+  meta?: Record<string, unknown>;
 };
+type IndustryPage = Pick<WordPressPage, 'id' | 'slug' | 'title' | 'excerpt' | 'link' | 'meta'>;
 type WordPressItem = {
   id: number;
   slug: string;
   title: RenderedText;
   content: RenderedText;
   excerpt: RenderedText;
+  date?: string;
   link: string;
-  meta?: Record<string, string | string[]>;
+  meta?: Record<string, unknown>;
   _embedded?: { 'wp:featuredmedia'?: EmbeddedMedia[] };
 };
 type ImpactMetricsResponse = {
@@ -109,8 +118,32 @@ type SiteConfig = {
   logoUrl?: string;
   heroMedia?: Record<string, string>;
   pageUrls: Record<string, string>;
+  socialUrls?: string[];
   navigation?: NavigationItem[];
   siteCopy?: Record<string, string>;
+  legalNavigation?: NavigationItem[];
+};
+type ContentNavigationItem = {
+  id: string;
+  parent_id: string | null;
+  label: string;
+  url: string;
+  menu_group: string;
+  sort_order: number;
+  is_active: boolean;
+  open_in_new_tab: boolean;
+};
+type SiteContentResponse = {
+  site: {
+    name?: string;
+    tagline?: string | null;
+    logo?: { url?: string } | null;
+    social?: string[];
+    copy?: Record<string, string>;
+    legal_navigation?: NavigationItem[];
+    contact?: { address?: string | null; email?: string | null; phone?: string | null; emails?: string[]; phones?: string[] };
+  };
+  navigation: ContentNavigationItem[];
 };
 type InquiryProduct = {
   product: string;
@@ -129,6 +162,11 @@ type Inquiry = {
   message: string;
   consent: boolean;
   website: string;
+  city: string;
+  pickupAddress: string;
+  industry: string;
+  preferredPickupDate: string;
+  dataDestruction: string;
 };
 
 function imageAttributes(media?: EmbeddedMedia) {
@@ -148,67 +186,99 @@ function imageAttributes(media?: EmbeddedMedia) {
 declare global {
   interface Window {
     vanRegenConfig?: SiteConfig;
+    vanRegenConfigError?: string;
   }
 }
 
 const pageLabels: Record<string, string> = {
   home: 'Home',
-  about: 'About',
-  'about-us': 'About',
+  about: 'About Us',
+  'about-us': 'About Us',
   services: 'Services',
-  'e-waste-recycling': 'E-Waste',
-  'battery-recycling': 'Battery',
-  'industrial-dismantling': 'Industrial Dismantling',
-  'industrial-demolition-dismantling': 'Industrial Dismantling',
-  'port-crane-dismantling': 'Port Cranes',
+  'it-asset-disposition': 'IT Asset Disposition (ITAD)',
+  'it-asset-buyback': 'Corporate IT Asset Buyback',
+  'secure-data-destruction': 'Secure Data Destruction',
+  'e-waste-recycling': 'E-Waste Recycling',
+  'industrial-scrap-recycling': 'Industrial Waste & Scrap Recycling',
+  'epr-compliance': 'EPR Documentation & Compliance Support',
+  'rare-earth-recovery': 'Rare Earth Material Recovery',
+  industries: 'Industries',
   sustainability: 'Sustainability',
   'social-impact': 'Social Impact',
+  resources: 'Resources',
+  'case-studies': 'Projects & Case Studies',
+  contact: 'Contact Us',
+  'contact-quote': 'Request a Pickup',
+  'itad-and-asset-buyback': 'ITAD & Asset Buyback',
+  'epr-documentation': 'EPR Documentation',
   'rare-earth-minerals': 'Rare Earth Minerals',
-  projects: 'Projects',
-  contact: 'Contact',
-  'contact-quote': 'Request a Quote',
+  'education-institutions': 'Education & Institutions',
+  'our-story': 'Our Story',
+  'compliance-and-authorizations': 'Compliance & Authorizations',
+  'our-process': 'Our Process',
+  careers: 'Careers',
+  'technology-inclusion': 'Technology Inclusion',
+  guides: 'Guides & Whitepapers',
 };
 
 const serviceFallbacks: ServiceDirectoryItem[] = [
   { title: 'E-Waste Recycling', excerpt: 'Responsible collection, segregation, dismantling, material recovery and recycling for obsolete electronic equipment.', icon: Recycle, image: '', slug: 'e-waste-recycling', link: '' },
-  { title: 'Secure Data Destruction & IT Asset Sanitisation', excerpt: 'Structured data erasure, degaussing, physical destruction, secure handling and documentation for data-bearing equipment.', icon: ShieldCheck, image: '', slug: 'data-destruction', link: '' },
-  { title: 'IT Asset Disposition & Buyback Solutions', excerpt: 'Secure assessment, collection, data sanitization, refurbishment, resale and responsible recycling for retired IT assets.', icon: Cpu, image: '', slug: 'itad-asset-buyback', link: '' },
+  { title: 'Secure Data Destruction', excerpt: 'Technology-appropriate sanitisation, physical destruction, secure handling and documentation for data-bearing equipment.', icon: ShieldCheck, image: '', slug: 'secure-data-destruction', link: '' },
+  { title: 'ITAD & Asset Buyback', excerpt: 'Secure assessment, collection, data sanitization, refurbishment, resale and responsible recycling for retired IT assets.', icon: Cpu, image: '', slug: 'itad-and-asset-buyback', link: '' },
   { title: 'Extended Producer Responsibility (EPR) Documentation', excerpt: 'Simplifying EPR compliance through organized registration support, records, certificates, reporting and audit preparation.', icon: FileCheck2, image: '', slug: 'epr-documentation', link: '' },
   { title: 'Rare Earth Minerals', excerpt: 'Responsible sourcing, recovery, assessment and recycling support for rare earth-bearing materials and end-of-life equipment.', icon: Gem, image: '', slug: 'rare-earth-minerals', link: '' },
 ];
 const serviceIcons: Record<string, LucideIcon> = {
+  'itad-and-asset-buyback': Cpu,
+  'it-asset-disposition': Cpu,
+  'it-asset-buyback': IndianRupee,
+  'secure-data-destruction': ShieldCheck,
   'e-waste-recycling': Recycle,
+  'industrial-scrap-recycling': Factory,
+  'epr-compliance': FileCheck2,
+  'rare-earth-recovery': Gem,
   'data-destruction': ShieldCheck,
   'itad-asset-buyback': Cpu,
   'epr-documentation': FileCheck2,
   'rare-earth-minerals': Gem,
 };
-const serviceShortNames: Record<string, string> = {
-  'e-waste-recycling': 'E-Waste',
-  'data-destruction': 'Data Destruction',
-  'itad-asset-buyback': 'ITAD & Buyback',
-  'epr-documentation': 'EPR Documentation',
-  'rare-earth-minerals': 'Rare Earth Minerals',
-};
 const serviceQuoteOrder = [
+  'itad-and-asset-buyback',
+  'secure-data-destruction',
   'e-waste-recycling',
-  'itad-asset-buyback',
-  'data-destruction',
   'epr-documentation',
   'rare-earth-minerals',
 ];
 
+const industryDefinitions: Array<{ slug: string; title: string; icon: LucideIcon }> = [
+  { slug: 'it-ites', title: 'IT & ITES', icon: Laptop },
+  { slug: 'banking-financial-services', title: 'Banking & Financial Services', icon: Landmark },
+  { slug: 'manufacturing', title: 'Manufacturing', icon: Factory },
+  { slug: 'telecom-data-centers', title: 'Telecom & Data Centers', icon: Server },
+  { slug: 'healthcare-pharmaceuticals', title: 'Healthcare & Pharmaceuticals', icon: HeartPulse },
+  { slug: 'education-institutions', title: 'Education & Institutions', icon: GraduationCap },
+];
+
 const api = window.vanRegenConfig;
 const knownPageSlugs = new Set([
-  'home', 'about', 'about-us', 'services', 'e-waste-recycling', 'battery-recycling',
-  'industrial-dismantling', 'industrial-demolition-dismantling', 'port-crane-dismantling',
-  'sustainability', 'social-impact', 'rare-earth-minerals', 'projects', 'contact', 'contact-quote',
+  'home', 'about', 'about-us', 'services', 'e-waste-recycling', 'it-asset-disposition',
+  'it-asset-buyback', 'secure-data-destruction', 'industrial-scrap-recycling',
+  'epr-compliance', 'rare-earth-recovery', 'industries', 'it-ites',
+  'banking-financial-services', 'manufacturing', 'telecom-data-centers',
+  'healthcare-pharmaceuticals', 'education', 'leadership', 'infrastructure',
+  'certifications-compliance', 'sustainability', 'circular-economy',
+  'environmental-impact', 'social-impact', 'resources', 'case-studies',
+  'blog', 'news', 'faqs', 'contact', 'contact-quote', 'privacy-policy',
+  'terms-of-use', 'disclaimer', 'sitemap',
+  'itad-and-asset-buyback', 'epr-documentation', 'rare-earth-minerals',
+  'education-institutions', 'our-story', 'compliance-and-authorizations',
+  'our-process', 'careers', 'technology-inclusion', 'guides',
 ]);
 const servicePageSlugs: Record<string, string> = {
   'e-waste-recycling': 'e-waste-recycling',
-  'battery-recycling': 'battery-recycling',
-  'industrial-demolition-dismantling': 'industrial-demolition-dismantling',
-  'port-crane-dismantling': 'port-crane-dismantling',
+  'itad-and-asset-buyback': 'itad-and-asset-buyback',
+  'secure-data-destruction': 'secure-data-destruction',
+  'epr-documentation': 'epr-documentation',
   'rare-earth-minerals': 'rare-earth-minerals',
 };
 
@@ -287,10 +357,22 @@ const serviceFlows: Record<string, ServiceFlow> = {
 const serviceFlowNames: Record<string, string> = {
   'e-waste-recycling': 'E-Waste Recycling',
   'data-destruction': 'Secure Data Destruction & IT Asset Sanitisation',
-  'itad-asset-buyback': 'IT Asset Disposition & Buyback Solutions',
+  'itad-asset-buyback': 'IT Asset Disposition & Buyback Services',
   'epr-documentation': 'Extended Producer Responsibility (EPR) Documentation',
   'rare-earth-minerals': 'Rare Earth Minerals',
 };
+
+function serviceTemplateSlug(slug: string): string {
+  return ({
+    'itad-and-asset-buyback': 'itad-asset-buyback',
+    'it-asset-disposition': 'itad-asset-buyback',
+    'it-asset-buyback': 'itad-asset-buyback',
+    'secure-data-destruction': 'data-destruction',
+    'epr-compliance': 'epr-documentation',
+    'rare-earth-minerals': 'rare-earth-minerals',
+    'rare-earth-recovery': 'rare-earth-minerals',
+  } as Record<string, string>)[slug] ?? slug;
+}
 
 const ewasteTypes: Array<{ title: string; description: string; icon: LucideIcon }> = [
   { title: 'Desktop Computers & CPUs', description: 'Outdated desktops, processors, cabinets and internal components.', icon: Cpu },
@@ -1214,31 +1296,56 @@ function normalizeCopy(text: string): string {
   return text.replace(/\s+/g, ' ').trim().toLocaleLowerCase();
 }
 
-function removeRepeatedParagraphs(html: string, repeatedCopy: string[]): string {
+function removeRepeatedCopy(html: string, repeatedCopy: string[], selector = 'p'): string {
   if (!html || repeatedCopy.length === 0) return html;
   const repeated = new Set(repeatedCopy.map(normalizeCopy).filter(Boolean));
   const content = document.createElement('div');
   content.innerHTML = html;
-  content.querySelectorAll('p').forEach((paragraph) => {
+  content.querySelectorAll(selector).forEach((paragraph) => {
     if (repeated.has(normalizeCopy(paragraph.textContent ?? ''))) paragraph.remove();
   });
   return content.innerHTML;
 }
 
+function splitIndustryCoverage(html: string, titles: string[]): [string, string] {
+  const content = document.createElement('div');
+  content.innerHTML = html;
+  const labels = new Set(titles.map(normalizeCopy));
+  const coverage = Array.from(content.querySelectorAll('ul, ol')).find((list) => (
+    list.children.length > 0 && Array.from(list.children).every((item) => (
+      item.tagName === 'LI' && labels.has(normalizeCopy(item.textContent ?? ''))
+    ))
+  ));
+  if (!coverage) return [html, ''];
+  coverage.replaceWith(document.createComment('vanregen-industry-directory'));
+  const [before, after] = content.innerHTML.split('<!--vanregen-industry-directory-->');
+  return [before, after];
+}
+
+function uniqueByUrl<T extends { url?: string; link?: string; slug?: string }>(items: T[]): T[] {
+  const seen = new Set<string>();
+  return items.filter((item) => {
+    const key = (item.url || item.link || item.slug || '').replace(/\/+$/, '').toLowerCase();
+    if (!key || seen.has(key)) return !key && false;
+    seen.add(key);
+    return true;
+  });
+}
+
+function uniqueNavigation<T extends { title?: string; url?: string; slug?: string }>(items: T[]): T[] {
+  return deduplicateNavigation(items, new URL(pageUrl('home'), window.location.href).href, pageUrl('education-institutions'));
+}
+
 function pageUrl(slug: string): string {
-  return api?.pageUrls[slug] ?? (slug === 'home' ? '/' : `/${slug}/`);
+  return resolvePageUrl(slug, api?.pageUrls, api?.siteUrl);
 }
 
-function siteCopy(key: string, fallback: string): string {
-  return api?.siteCopy?.[key]?.trim() || fallback;
-}
-
-function readMetaText(meta: Record<string, string | string[]> | undefined, key: string): string {
+function readMetaText(meta: Record<string, unknown> | undefined, key: string): string {
   const value = meta?.[key];
   return typeof value === 'string' ? value.trim() : '';
 }
 
-function readMetaNumber(meta: Record<string, string | string[]> | undefined, key: string): number | undefined {
+function readMetaNumber(meta: Record<string, unknown> | undefined, key: string): number | undefined {
   const value = readMetaText(meta, key);
   if (value === '') return undefined;
   const number = Number(value);
@@ -1248,6 +1355,7 @@ function readMetaNumber(meta: Record<string, string | string[]> | undefined, key
 function currentSlug(): string {
   if (api?.pageSlug) return api.pageSlug;
   const slug = window.location.pathname.split('/').filter(Boolean).at(-1);
+  if (slug === 'request-a-pickup') return 'contact-quote';
   return slug ?? 'home';
 }
 
@@ -1399,15 +1507,25 @@ function App() {
   const isProjectPost = api?.postType === 'projects';
   const isPost = api?.postType === 'post';
   const isServiceDetail = isServicePost || Boolean(servicePageSlugs[slug]);
-  const [servicesMenuOpen, setServicesMenuOpen] = useState(false);
+  const [openDropdownId, setOpenDropdownId] = useState<string | null>(null);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [cookiePreferencesOpen, setCookiePreferencesOpen] = useState(false);
+  const [analyticsConsent, setAnalyticsConsent] = useState(
+    () => window.localStorage.getItem('vanregen-analytics-consent') === 'granted',
+  );
   const menuRef = useRef<HTMLDivElement>(null);
   const headerRef = useRef<HTMLElement>(null);
-  const servicesMenuButtonRef = useRef<HTMLButtonElement>(null);
+  const dropdownButtonRefs = useRef(new Map<string, HTMLButtonElement>());
+  const mobileMenuButtonRef = useRef<HTMLButtonElement>(null);
   const [prefersReducedMotion, setPrefersReducedMotion] = useState(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   const [page, setPage] = useState<WordPressPage | null>(null);
+  const [industryPages, setIndustryPages] = useState<IndustryPage[]>([]);
   const [servicePage, setServicePage] = useState<WordPressItem | null>(null);
   const [project, setProject] = useState<WordPressItem | null>(null);
   const [blogPost, setBlogPost] = useState<WordPressItem | null>(null);
+  const [blogPosts, setBlogPosts] = useState<WordPressItem[]>([]);
+  const [siteContent, setSiteContent] = useState<SiteContentResponse | null>(null);
+  const siteCopy = (key: string, fallback: string) => configuredCopy(siteContent?.site.copy, api?.siteCopy, key, fallback);
   const [heroMediaLoaded, setHeroMediaLoaded] = useState(false);
   const [services, setServices] = useState<WordPressItem[]>([]);
   const [networkLogos, setNetworkLogos] = useState<NetworkLogoItem[]>([]);
@@ -1417,6 +1535,7 @@ function App() {
   const [activeImpactMetric, setActiveImpactMetric] = useState<string | null>(null);
   const galleryCloseRef = useRef<HTMLButtonElement>(null);
   const [contentError, setContentError] = useState('');
+  const [contentLoading, setContentLoading] = useState(Boolean(api?.restUrl));
   const [wasteKg, setWasteKg] = useState(15000);
   const [wasteModel, setWasteModel] = useState<'mixed' | 'it' | 'mobile'>('mixed');
   const [recoveryScenario, setRecoveryScenario] = useState<'conservative' | 'base' | 'optimistic'>('base');
@@ -1433,6 +1552,11 @@ function App() {
     message: '',
     consent: false,
     website: '',
+    city: '',
+    pickupAddress: '',
+    industry: '',
+    preferredPickupDate: '',
+    dataDestruction: '',
     ...readInquiryPrefill(),
   }));
 
@@ -1451,15 +1575,22 @@ function App() {
   }, []);
 
   useEffect(() => {
-    if (!servicesMenuOpen) return;
+    if (!openDropdownId && !mobileMenuOpen) return;
     const closeOnEscape = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return;
-      setServicesMenuOpen(false);
-      servicesMenuButtonRef.current?.focus();
+      event.preventDefault();
+      if (openDropdownId) {
+        setOpenDropdownId(null);
+        dropdownButtonRefs.current.get(openDropdownId)?.focus();
+      } else {
+        setMobileMenuOpen(false);
+        mobileMenuButtonRef.current?.focus();
+      }
     };
     const closeOnOutsideClick = (event: PointerEvent) => {
-      if (event.target instanceof Node && !menuRef.current?.contains(event.target)) {
-        setServicesMenuOpen(false);
+      if (event.target instanceof Node && !headerRef.current?.contains(event.target)) {
+        setOpenDropdownId(null);
+        setMobileMenuOpen(false);
       }
     };
     window.addEventListener('keydown', closeOnEscape);
@@ -1468,7 +1599,7 @@ function App() {
       window.removeEventListener('keydown', closeOnEscape);
       document.removeEventListener('pointerdown', closeOnOutsideClick);
     };
-  }, [servicesMenuOpen]);
+  }, [openDropdownId, mobileMenuOpen]);
 
   useEffect(() => {
     if (!['contact', 'contact-quote'].includes(slug) || !new URLSearchParams(window.location.search).has('message')) return;
@@ -1481,7 +1612,7 @@ function App() {
   }, [prefersReducedMotion, slug]);
 
   useEffect(() => {
-    setServicesMenuOpen(false);
+    setOpenDropdownId(null);
     if (window.location.hash) window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}`);
     const previousScrollRestoration = window.history.scrollRestoration;
     window.history.scrollRestoration = 'manual';
@@ -1502,11 +1633,25 @@ function App() {
   }, [slug]);
 
   useEffect(() => {
+    document.body.classList.toggle('mobile-menu-open', mobileMenuOpen);
+    return () => document.body.classList.remove('mobile-menu-open');
+  }, [mobileMenuOpen]);
+
+  useEffect(() => {
     const motionPreference = window.matchMedia('(prefers-reduced-motion: reduce)');
     const updateMotionPreference = () => setPrefersReducedMotion(motionPreference.matches);
     updateMotionPreference();
     motionPreference.addEventListener('change', updateMotionPreference);
     return () => motionPreference.removeEventListener('change', updateMotionPreference);
+  }, []);
+
+  useEffect(() => {
+    if (!api?.restUrl) return;
+    getJson<SiteContentResponse>('vanregen/v1/site-content')
+      .then(setSiteContent)
+      .catch((error: unknown) => {
+        console.error('Shared site content could not load; using the WordPress theme configuration.', error);
+      });
   }, []);
 
   useEffect(() => {
@@ -1537,21 +1682,31 @@ function App() {
   useEffect(() => {
     if (!api?.restUrl) return;
     setContentError('');
+    setContentLoading(true);
     setPage(null);
+    setIndustryPages([]);
     setServicePage(null);
     setNetworkLogos([]);
     setProject(null);
     setBlogPost(null);
+    setBlogPosts([]);
     setHeroMediaLoaded(false);
     const requests: Promise<void>[] = [];
     if (!isServicePost && !isProjectPost && !isPost) {
       requests.push(
-        getJson<WordPressPage[]>(`wp/v2/pages?slug=${encodeURIComponent(isHome ? 'home' : slug)}&status=publish&_fields=id,slug,title,content,excerpt,link,meta`)
-          .then((pages) => {
+        getJson<WordPressPage[]>(`wp/v2/pages?slug=${encodeURIComponent(isHome ? 'home' : slug === 'contact-quote' ? 'request-a-pickup' : slug)}&status=publish&_fields=id,slug,title,content,excerpt,link,meta`)
+          .then(async (pages) => {
             setPage(pages[0] ?? null);
+            if (!pages.length && knownPageSlugs.has(slug) && !isServiceDetail) setContentError('This page is not currently published.');
             if (!isServiceDetail) setHeroMediaLoaded(true);
+            if (slug === 'industries' && pages[0]) {
+              const children = await getJson<IndustryPage[]>(
+                `wp/v2/pages?parent=${pages[0].id}&per_page=100&status=publish&orderby=menu_order&order=asc&_fields=id,slug,title,excerpt,link,meta`,
+              );
+              setIndustryPages(children);
+            }
           })
-          .catch(() => setContentError('Page content could not be loaded from WordPress.')),
+          .catch(() => setContentError(slug === 'industries' ? 'Industry pages could not be loaded from WordPress.' : 'Page content could not be loaded from WordPress.')),
       );
     }
     if (isPost) {
@@ -1559,9 +1714,17 @@ function App() {
         getJson<WordPressItem[]>(`wp/v2/posts?slug=${encodeURIComponent(slug)}&_embed`)
           .then((posts) => {
             setBlogPost(posts[0] ?? null);
+            if (!posts.length) setContentError('This article is not currently published.');
             if (!isServiceDetail) setHeroMediaLoaded(true);
           })
-          .catch(() => setBlogPost(null)),
+          .catch(() => setContentError('The article could not be loaded from WordPress.')),
+      );
+    }
+    if (slug === 'blog') {
+      requests.push(
+        getJson<WordPressItem[]>('wp/v2/posts?per_page=24&status=publish&orderby=date&order=desc&_embed')
+          .then(setBlogPosts)
+          .catch(() => setContentError('Blog posts could not be loaded from WordPress.')),
       );
     }
     const serviceSlug = servicePageSlugs[slug];
@@ -1570,9 +1733,10 @@ function App() {
         getJson<WordPressItem[]>(`wp/v2/services?slug=${encodeURIComponent(serviceSlug ?? slug)}&_embed`)
           .then((items) => {
             setServicePage(items[0] ?? null);
+            if (!items.length) setContentError('This service is not currently published.');
             setHeroMediaLoaded(true);
           })
-          .catch(() => setServicePage(null)),
+          .catch(() => setContentError('Service content could not be loaded from WordPress.')),
       );
     }
     if (isProjectPost || (!isHome && !knownPageSlugs.has(slug) && !isServicePost && !isPost)) {
@@ -1580,33 +1744,37 @@ function App() {
         getJson<WordPressItem[]>(`wp/v2/projects?slug=${encodeURIComponent(slug)}&_embed`)
           .then((items) => {
             setProject(items[0] ?? null);
+            if (!items.length && isProjectPost) setContentError('This project is not currently published.');
             if (isProjectPost && !isServiceDetail) setHeroMediaLoaded(true);
           })
-          .catch(() => setProject(null)),
+          .catch(() => setContentError('Project content could not be loaded from WordPress.')),
       );
     }
     if (isHome || isServicePost || Boolean(servicePageSlugs[slug]) || ['services', 'contact-quote'].includes(slug)) {
       requests.push(
         getJson<WordPressItem[]>('wp/v2/services?per_page=100&_embed&status=publish')
-          .then(setServices)
-          .catch(() => setServices([])),
+          .then((items) => {
+            setServices(items);
+            if (!items.length) setContentError('No services are currently published. Please contact our team for assistance.');
+          })
+          .catch(() => setContentError('Services could not be loaded. Please retry before choosing a service.')),
       );
     }
-    if (isHome || slug === 'projects') {
+    if (isHome || slug === 'projects' || slug === 'case-studies') {
       requests.push(
         getJson<WordPressItem[]>('wp/v2/projects?per_page=100&_embed&status=publish')
           .then(setProjects)
-          .catch(() => setProjects([])),
+          .catch(() => setContentError('Projects could not be loaded from WordPress.')),
       );
     }
     if (isServicePost || Boolean(servicePageSlugs[slug]) || slug === 'social-impact') {
       requests.push(
         getJson<NetworkLogoItem[]>('wp/v2/clients-partners?per_page=100&status=publish&_embed&orderby=menu_order&order=asc')
           .then(setNetworkLogos)
-          .catch(() => setNetworkLogos([])),
+          .catch(() => setContentError('Client and partner logos could not be loaded from WordPress.')),
       );
     }
-    void Promise.all(requests);
+    void Promise.all(requests).then(() => setContentLoading(false));
   }, [isHome, isPost, isProjectPost, isServiceDetail, isServicePost, slug]);
 
   useEffect(() => {
@@ -1757,7 +1925,7 @@ function App() {
       if (!response.ok) throw new Error(result.message ?? 'Your request could not be sent. Please try again.');
       setFormSuccessMessage(result.message ?? 'Your inquiry was received.');
       setFormState('sent');
-      setInquiry({ name: '', company: '', email: '', phone: '', services: [{ service: '', products: [{ product: '', quantity: '1' }] }], message: '', consent: false, website: '' });
+      setInquiry({ name: '', company: '', email: '', phone: '', services: [{ service: '', products: [{ product: '', quantity: '1' }] }], message: '', consent: false, website: '', city: '', pickupAddress: '', industry: '', preferredPickupDate: '', dataDestruction: '' });
     } catch (error) {
       setFormError(error instanceof Error ? error.message : 'Something went wrong. Please try again.');
       setFormState('error');
@@ -1765,11 +1933,17 @@ function App() {
   }
 
   const title = slug === 'contact-quote'
-    ? cleanText(page?.title.rendered ?? '') || 'Request a Quote'
+    ? cleanText(page?.title.rendered ?? '') || 'Request a Pickup'
     : servicePage ? cleanText(servicePage.title.rendered) : page ? cleanText(page.title.rendered) : project ? cleanText(project.title.rendered) : blogPost ? cleanText(blogPost.title.rendered) : pageLabels[slug] ?? 'Van Regen';
   const content = servicePage?.content.rendered ?? page?.content.rendered ?? project?.content.rendered ?? blogPost?.content.rendered ?? '';
+  const currentServiceSlug = servicePage?.slug ?? slug;
+  const currentServiceTemplateSlug = serviceTemplateSlug(currentServiceSlug);
   const detailMedia = servicePage?._embedded?.['wp:featuredmedia']?.[0] ?? project?._embedded?.['wp:featuredmedia']?.[0] ?? blogPost?._embedded?.['wp:featuredmedia']?.[0];
-  const pageCopy = (key: string, fallback: string) => readMetaText(page?.meta, `vanregen_${key}`) || fallback;
+  const pageCopy = (key: string, fallback: string) => {
+    const value = page?.meta?.[`vanregen_${key}`];
+    return typeof value === 'string' ? value.trim() : fallback;
+  };
+  const homeTrustItems = pageCopy('home_hero_trust', 'Data destroyed, proof provided | Documented chain of custody | MPCB-authorised recycling | Built for businesses and institutions').split('|').map((item) => item.trim()).filter(Boolean);
   const socialImpactEyebrow = pageCopy('social_impact_eyebrow', 'SOCIAL IMPACT INITIATIVE');
   const socialImpactHeroHeading = pageCopy('social_impact_hero_heading', 'Empowering Children Through Technology.');
   const socialImpactHeroSummary = pageCopy('social_impact_hero_summary', 'Giving underprivileged children access to digital education, technology and opportunities for a brighter tomorrow.');
@@ -1815,16 +1989,16 @@ function App() {
     });
     return items;
   })();
-  const contactEmails = pageCopy('contact_emails', 'info@vanregen.in\nranjit@vanregen.in').split(/\r?\n/).map((email) => email.trim()).filter(Boolean);
-  const contactPhones = pageCopy('contact_phones', '+91 96655 55591\n+91 94231 37475').split(/\r?\n/).map((phone) => phone.trim()).filter(Boolean);
+  const contactEmails = pageCopy('contact_emails', 'pooja.t@vanregen.in\nshiv.m@vanregen.in').split(/\r?\n/).map((email) => email.trim()).filter(Boolean);
+  const contactPhones = pageCopy('contact_phones', '+91 72763 99109\n+91 99755 39109').split(/\r?\n/).map((phone) => phone.trim()).filter(Boolean);
   const contactFormHeading = pageCopy(
     'contact_heading',
-    slug === 'contact-quote' ? 'Tell us which services and products you need.' : 'Tell us what you are working through.',
+    slug === 'contact-quote' ? 'Tell us what you need to retire.' : 'Tell us what you are working through.',
   );
   const contactFormDescription = pageCopy(
     'contact_description',
     slug === 'contact-quote'
-      ? 'Choose the services, products and quantities for your quote, then share your contact details.'
+      ? 'Share a few details and we will reply with a plan and quote within 24 hours.'
       : 'Share a few details and the team can follow up about your request.',
   );
   const summaryCopy = readMetaText(page?.meta, 'vanregen_page_summary') || cleanText(servicePage?.excerpt.rendered ?? page?.excerpt.rendered ?? project?.excerpt.rendered ?? blogPost?.excerpt.rendered ?? '');
@@ -1833,19 +2007,19 @@ function App() {
     ? summaryCopy || 'Choose one or more services, products, and quantities, then share your contact details.'
     : summaryCopy && normalizedBody.includes(normalizeCopy(summaryCopy))
       ? ''
-      : summaryCopy || 'Thoughtful resource recovery and industrial services, shaped around your materials and your operation.';
-  const serviceHeroTitle = (servicePage?.slug ?? slug) === 'e-waste-recycling'
-    ? 'Responsible E-Waste Recycling Solutions'
-    : (servicePage?.slug ?? slug) === 'rare-earth-minerals'
-      ? 'Recovering Tomorrow’s Resources from Today’s E-Waste'
+      : summaryCopy || '';
+  const serviceHeroTitle = api?.restUrl ? title : (servicePage?.slug ?? slug) === 'e-waste-recycling'
+    ? 'Responsible E-Waste Recycling Services'
     : (servicePage?.slug ?? slug) === 'epr-documentation'
-      ? 'Extended Producer Responsibility (EPR) Documentation'
-      : (servicePage?.slug ?? slug) === 'itad-asset-buyback'
-        ? 'IT Asset Disposition (ITAD) & Buyback Solutions'
+      ? 'The paperwork that proves it happened.'
+      : (servicePage?.slug ?? slug) === 'itad-and-asset-buyback'
+        ? 'IT Asset Disposition (ITAD) & Buyback Services'
         : (servicePage?.slug ?? slug) === 'data-destruction'
           ? 'Secure Data Destruction & IT Asset Sanitisation'
           : title;
-  const serviceHeroSummary = (servicePage?.slug ?? slug) === 'e-waste-recycling'
+  const serviceHeroSummary = api?.restUrl
+    ? isServiceDetail ? cleanText(servicePage?.excerpt.rendered ?? '') : pageSummary
+    : (servicePage?.slug ?? slug) === 'e-waste-recycling'
     ? 'Give obsolete electronics a second life through secure, responsible and environmentally conscious collection, dismantling, material recovery and disposal.'
     : (servicePage?.slug ?? slug) === 'rare-earth-minerals'
       ? 'Discover how valuable rare earth elements inside discarded electronics can be identified and channelised through responsible, authorised recovery pathways.'
@@ -1857,7 +2031,7 @@ function App() {
           ? 'Your Data. Your Security. Our Responsibility. Structured sanitization and destruction solutions for storage devices and enterprise IT equipment.'
           : pageSummary;
   const renderedPageContent = isHome
-    ? removeRepeatedParagraphs(content, [pageCopy('home_intro_body', ''), summaryCopy])
+    ? removeRepeatedCopy(content, [pageCopy('home_intro_body', ''), pageCopy('home_intro_heading', ''), summaryCopy], 'p,h2')
     : content;
   const legacyServicesCopy = [
     'Every engagement follows an accountable workflow from enterprise intake through documented closure.',
@@ -1866,7 +2040,21 @@ function App() {
   ];
   const pageBodyContent = slug === 'services' && legacyServicesCopy.some((marker) => content.includes(marker))
     ? ''
-    : content;
+    : slug === 'contact-quote'
+      ? removeRepeatedCopy(content, [contactFormHeading, contactFormDescription], 'p,h2').trim()
+      : content;
+  const industryItems = api?.restUrl
+    ? industryPages.map((item) => ({
+        slug: item.slug,
+        title: cleanText(item.title.rendered),
+        summary: cleanText(item.excerpt.rendered) || readMetaText(item.meta, 'vanregen_page_summary'),
+        link: item.link,
+        icon: industryDefinitions.find((industry) => industry.slug === item.slug)?.icon ?? Factory,
+      }))
+    : industryDefinitions.map((industry) => ({ ...industry, summary: '', link: pageUrl(industry.slug) }));
+  const [industryIntro, industryClosing] = slug === 'industries' && industryItems.length
+    ? splitIndustryCoverage(pageBodyContent, [...industryDefinitions.map((item) => item.title), ...industryItems.map((item) => item.title)])
+    : [pageBodyContent, ''];
   const serviceItems: ServiceDirectoryItem[] = services.length
     ? services.map((item) => ({
         title: cleanText(item.title.rendered),
@@ -1874,7 +2062,7 @@ function App() {
         icon: serviceIcons[item.slug] ?? Cpu,
         image: item._embedded?.['wp:featuredmedia']?.[0]?.source_url ?? '',
         slug: item.slug,
-        link: item.link,
+        link: item.link || pageUrl(item.slug),
         products: Array.isArray(item.meta?.vanregen_service_products)
           ? item.meta.vanregen_service_products.filter((product): product is string => typeof product === 'string')
           : [],
@@ -1884,6 +2072,37 @@ function App() {
         return (aIndex === -1 ? serviceQuoteOrder.length : aIndex) - (bIndex === -1 ? serviceQuoteOrder.length : bIndex);
       })
     : api?.restUrl ? [] : serviceFallbacks;
+  const guidelineServiceDefaults: Array<{ slug: string; title: string; shortTitle: string; description: string; icon: LucideIcon; label: string }> = [
+    { slug: 'itad-and-asset-buyback', title: 'ITAD & Asset Buyback', shortTitle: 'ITAD & Buyback', description: 'Asset audit, valuation, reconciliation and compliant disposition.', icon: Cpu, label: 'ASSET ACCOUNTABILITY' },
+    { slug: 'secure-data-destruction', title: 'Secure Data Destruction', shortTitle: 'Data Destruction', description: 'Technology-appropriate sanitisation and physical destruction for drives, servers and data-bearing media.', icon: ShieldCheck, label: 'DATA SECURITY' },
+    { slug: 'e-waste-recycling', title: 'E-Waste Recycling', shortTitle: 'E-Waste', description: 'Dismantling, segregation and material recovery at our own plant.', icon: Recycle, label: 'CIRCULAR RECOVERY' },
+    { slug: 'epr-documentation', title: 'EPR Documentation', shortTitle: 'EPR Support', description: 'Recycling certificates, disposal records and CPCB EPR portal-aligned support.', icon: FileCheck2, label: 'COMPLIANCE SUPPORT' },
+    { slug: 'rare-earth-minerals', title: 'Rare Earth Minerals', shortTitle: 'Rare Earth', description: 'Responsible identification and channelisation of rare-earth-bearing electronic components.', icon: Gem, label: 'MATERIAL RECOVERY' },
+  ];
+  const guidelineServices = api?.restUrl
+    ? serviceItems.map((service) => {
+        const presentation = guidelineServiceDefaults.find((item) => item.slug === service.slug);
+        return {
+          slug: service.slug,
+          title: service.title,
+          shortTitle: presentation?.shortTitle ?? service.title,
+          description: service.excerpt,
+          icon: service.icon,
+          label: presentation?.label ?? 'SERVICE',
+          link: service.link,
+        };
+      })
+    : guidelineServiceDefaults.map((service) => ({ ...service, link: pageUrl(service.slug) }));
+  const HeroServiceIcon = serviceIcons[currentServiceSlug] ?? Cpu;
+  const showServiceArtwork = isServiceDetail && !heroImageUrl && (!heroVideoUrl || prefersReducedMotion) && !detailMedia?.source_url;
+  const footerAddress = siteContent?.site.contact?.address?.trim() ?? '';
+  const footerPhones = contactValues(siteContent?.site.contact?.phones, siteContent?.site.contact?.phone);
+  const footerEmails = contactValues(siteContent?.site.contact?.emails, siteContent?.site.contact?.email);
+  const socialUrls = siteContent ? siteContent.site.social ?? [] : api?.socialUrls ?? [];
+  const whatsappUrl = socialUrls.find((url) => URL.canParse(url) && ['wa.me', 'api.whatsapp.com', 'www.whatsapp.com', 'whatsapp.com'].includes(new URL(url).hostname));
+  const legalNavigation = siteContent?.site.legal_navigation ?? api?.legalNavigation ?? [];
+  const brandName = siteCopy('brandName', siteContent?.site.name || 'Van Regen');
+  const brandTagline = siteCopy('brandTagline', siteContent?.site.tagline ?? 'Not the End. A New Beginning.');
   const visibleClientLogos = servicePage
     && readMetaText(servicePage.meta, 'vanregen_show_client_carousel') !== '0'
     ? networkLogos.filter((item) => {
@@ -1920,16 +2139,47 @@ function App() {
     const shouldPlayHeroVideo = Boolean(heroVideoUrl) && !prefersReducedMotion;
     const usesMediaHero = slug !== 'social-impact' && (isServiceDetail || slug === 'services' || Boolean(heroImageUrl || heroVideoUrl || detailMedia?.source_url));
   const headerOverMedia = isHome || usesMediaHero || (slug === 'social-impact' && socialImpactHeroGallery.length > 0);
-  const navigationItems: NavigationItem[] = api?.navigation?.length
+  const contentNavigationItems: NavigationItem[] = (siteContent?.navigation ?? [])
+    .filter((item) => item.is_active && item.menu_group === 'header' && item.parent_id === null)
+    .sort((a, b) => a.sort_order - b.sort_order)
+    .map((item) => ({
+      id: item.id,
+      title: item.label,
+      url: item.url,
+      target: item.open_in_new_tab ? '_blank' : undefined,
+      children: uniqueNavigation((siteContent?.navigation ?? [])
+        .filter((child) => child.is_active && child.parent_id === item.id)
+        .sort((a, b) => a.sort_order - b.sort_order)
+        .map((child) => ({
+          id: child.id,
+          title: child.label,
+          url: child.url,
+          target: child.open_in_new_tab ? '_blank' : undefined,
+        }))),
+    }));
+  const rawNavigationItems: NavigationItem[] = uniqueNavigation(siteContent
+    ? contentNavigationItems
+    : api?.navigation?.length
     ? api.navigation
     : [
-        { id: 'services', title: 'Services', url: pageUrl('services') },
-        { id: 'about', title: 'About', url: pageUrl('about') },
-        { id: 'projects', title: 'Projects', url: pageUrl('projects') },
+        { id: 'home', title: 'Home', url: pageUrl('home') },
+        { id: 'services', title: 'Services', url: pageUrl('services'), children: [
+          { id: 'itad-and-asset-buyback', title: 'ITAD & Asset Buyback', url: pageUrl('itad-and-asset-buyback') },
+          { id: 'secure-data-destruction', title: 'Secure Data Destruction', url: pageUrl('secure-data-destruction') },
+          { id: 'e-waste-recycling', title: 'E-Waste Recycling', url: pageUrl('e-waste-recycling') },
+          { id: 'epr-documentation', title: 'EPR Documentation', url: pageUrl('epr-documentation') },
+          { id: 'rare-earth-minerals', title: 'Rare Earth Minerals', url: pageUrl('rare-earth-minerals') },
+        ] },
+        { id: 'industries', title: 'Industries', url: pageUrl('industries') },
+        { id: 'about-us', title: 'About Us', url: pageUrl('about-us') },
         { id: 'sustainability', title: 'Sustainability', url: pageUrl('sustainability') },
-        { id: 'social-impact', title: 'Social Impact', url: pageUrl('social-impact') },
+        { id: 'resources', title: 'Resources', url: pageUrl('resources') },
         { id: 'contact', title: 'Contact', url: pageUrl('contact') },
-      ];
+      ]);
+  const navigationItems: NavigationItem[] = rawNavigationItems.map((item) => ({
+    ...item,
+    children: uniqueNavigation(item.children ?? []),
+  }));
   const homeLink = document.createElement('a');
   homeLink.href = pageUrl('home');
   const isHomeNavigation = (item: NavigationItem) => {
@@ -1941,7 +2191,20 @@ function App() {
       && link.search === homeLink.search
       && link.hash === homeLink.hash;
   };
-  const headerNavigationItems = navigationItems.filter((item) => !cleanText(item.title).toLowerCase().includes('contact') && !isHomeNavigation(item));
+  const headerNavigationItems = navigationItems;
+  const navigationPage = (item: NavigationItem, pageSlug: string) => (
+    new URL(item.url, homeLink.href).pathname.replace(/\/+$/, '') === new URL(pageUrl(pageSlug), homeLink.href).pathname.replace(/\/+$/, '')
+  );
+  const servicesNavigation = navigationItems.find((item) => navigationPage(item, 'services'));
+  const privacyNavigation = legalNavigation.find((item) => navigationPage(item, 'privacy-policy'));
+  const resourcesNavigation = navigationItems.find((item) => navigationPage(item, 'resources'));
+  const companyNavigation = navigationItems.filter((item) => ['about-us', 'industries', 'sustainability'].some((pageSlug) => navigationPage(item, pageSlug)))
+    .flatMap((item) => navigationPage(item, 'about-us') ? [item, ...(item.children ?? [])] : [item]);
+  const saveCookiePreferences = (allowed: boolean) => {
+    window.localStorage.setItem('vanregen-analytics-consent', allowed ? 'granted' : 'denied');
+    setAnalyticsConsent(allowed);
+    setCookiePreferencesOpen(false);
+  };
   return (
     <div className="site-shell">
       <PageScrollbar />
@@ -1949,56 +2212,68 @@ function App() {
         <span>{siteCopy('companyName', 'VAN REGEN PRIVATE LIMITED')}</span>
         <span className="topline-right">
           <span>{siteCopy('toplineDescriptor', 'RESOURCE RECOVERY / INDUSTRIAL SERVICES')}</span>
-          <a className="topline-quote" href={pageUrl('contact-quote')}>Ask a Quote <ArrowUpRight size={13} /></a>
+          <a className="topline-quote" href={pageUrl('contact-quote')}>{siteCopy('toplineCta', 'Request a Pickup')} <ArrowUpRight size={13} /></a>
         </span>
       </div>
       <header ref={headerRef} className={`site-header${headerOverMedia ? ' site-header-over-media' : ''}`}>
-        <div ref={menuRef} className="menu-container" onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setServicesMenuOpen(false); }}>
+        <div ref={menuRef} className="menu-container" onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setOpenDropdownId(null); }}>
           <a className="menu-logo-home" href={pageUrl('home')} aria-label="Go to home page">
-            <span className="nav-menu-icon" aria-hidden="true"><img className="brand-logo" src={api?.logoUrl || defaultLogo} alt="" width={768} height={768} decoding="async" /></span>
-            <span className="nav-brand-name">Van Regen</span>
+            <span className="nav-menu-icon"><img className="brand-logo" src={siteContent?.site.logo?.url || api?.logoUrl || defaultLogo} alt="Van Regen Pvt. Ltd." width={768} height={768} decoding="async" /></span>
+            <span className="nav-brand-name">{brandName}{brandTagline && <small>{brandTagline}</small>}</span>
           </a>
-          <nav id="main-navigation" className="main-nav" aria-label="Main navigation">
-            <a className="mobile-home-link" href={pageUrl('home')} aria-current={isHome ? 'page' : undefined} onClick={() => setServicesMenuOpen(false)}>Home</a>
+          <button
+            ref={mobileMenuButtonRef}
+            className="menu-toggle"
+            type="button"
+            aria-expanded={mobileMenuOpen}
+            aria-controls="main-navigation"
+            aria-label={mobileMenuOpen ? 'Close navigation' : 'Open navigation'}
+            onClick={() => setMobileMenuOpen((current) => !current)}
+          >
+            {mobileMenuOpen ? <X size={23} /> : <Menu size={23} />}
+          </button>
+          <nav id="main-navigation" className={`main-nav${mobileMenuOpen ? ' is-mobile-open' : ''}`} aria-label="Main navigation">
             {headerNavigationItems.map((item) => {
               const children = (item.children ?? []).filter((child) => !isHomeNavigation(child));
               const label = cleanText(item.title);
-              const effectiveChildren = children.length > 0
-                ? children
-                : label.toLowerCase() === 'services'
-                  ? [
-                      { id: 'rare-earth-minerals', title: 'Rare Earth Minerals', url: pageUrl('rare-earth-minerals') },
-                      { id: 'epr-documentation', title: 'Extended Producer Responsibility (EPR) Documentation', url: pageUrl('epr-documentation') },
-                      { id: 'itad-asset-buyback', title: 'IT Asset Disposition & Buyback Solutions', url: pageUrl('itad-asset-buyback') },
-                      { id: 'data-destruction', title: 'Secure Data Destruction & IT Asset Sanitisation', url: pageUrl('data-destruction') },
-                      { id: 'e-waste-recycling', title: 'E-Waste Recycling', url: pageUrl('e-waste-recycling') },
-                    ]
-                  : [];
-              if (label.toLowerCase() === 'services' && effectiveChildren.length > 0) {
+              const dropdownId = String(item.id);
+              const dropdownOpen = openDropdownId === dropdownId;
+              if (children.length > 0) {
                 return <div
-                  className={`nav-services${servicesMenuOpen ? ' is-open' : ''}${isServiceDetail ? ' is-current' : ''}`}
+                  className={`nav-services${dropdownOpen ? ' is-open' : ''}${label.toLowerCase() === 'services' && isServiceDetail ? ' is-current' : ''}`}
                   key={item.id}
-                  onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setServicesMenuOpen(false); }}
+                  onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setOpenDropdownId(null); }}
                 >
+                  <a className="dropdown-parent-title" href={item.url} target={item.target || undefined} rel={item.target === '_blank' ? 'noopener noreferrer' : undefined} onClick={() => { setOpenDropdownId(null); setMobileMenuOpen(false); }}>{label}</a>
                   <button
-                    ref={servicesMenuButtonRef}
-                    className="services-menu-toggle services-menu-label"
+                    ref={(button) => {
+                      if (button) dropdownButtonRefs.current.set(dropdownId, button);
+                      else dropdownButtonRefs.current.delete(dropdownId);
+                    }}
+                    className="services-menu-toggle"
                     type="button"
-                    aria-expanded={servicesMenuOpen}
-                    aria-controls="services-navigation"
-                    onClick={() => setServicesMenuOpen((current) => !current)}
+                    aria-label={`${dropdownOpen ? 'Close' : 'Open'} ${label} menu`}
+                    aria-expanded={dropdownOpen}
+                    aria-controls={`navigation-${dropdownId}`}
+                    onClick={() => setOpenDropdownId((current) => current === dropdownId ? null : dropdownId)}
                   >
-                    <span>{label}</span>
                     <ChevronDown size={14} />
                   </button>
-                  <div id="services-navigation" className="services-dropdown">{effectiveChildren.map((child) => <a key={child.id} href={child.url} target={child.target || undefined} onClick={() => setServicesMenuOpen(false)}>{cleanText(child.title)} <ArrowUpRight size={13} /></a>)}</div>
+                  <div id={`navigation-${dropdownId}`} className="services-dropdown">
+                    {children.map((child) => <a key={child.id} href={child.url} target={child.target || undefined} rel={child.target === '_blank' ? 'noopener noreferrer' : undefined} onClick={() => { setOpenDropdownId(null); setMobileMenuOpen(false); }}>{cleanText(child.title)} <ArrowUpRight size={13} /></a>)}
+                  </div>
                 </div>;
               }
-              return <a key={item.id} href={item.url} target={item.target || undefined} onClick={() => setServicesMenuOpen(false)}>{label}</a>;
+              return <a key={item.id} href={item.url} target={item.target || undefined} rel={item.target === '_blank' ? 'noopener noreferrer' : undefined} onClick={() => { setOpenDropdownId(null); setMobileMenuOpen(false); }}>{label}</a>;
             })}
           </nav>
         </div>
       </header>
+
+      {(contentLoading || contentError) && <div className="content-state" role={contentError ? 'alert' : 'status'}>
+        <p>{contentError || 'Loading content from WordPress...'}</p>
+        {contentError && <button type="button" className="button button-outline" onClick={() => window.location.reload()}>Retry</button>}
+      </div>}
 
       {isHome ? (
         <>
@@ -2010,18 +2285,42 @@ function App() {
                 </video>}
               </div>}
               <div className="hero-content">
-                <p className="eyebrow light"><span /> {pageCopy('home_hero_eyebrow', 'CORPORATE PROFILE / 2026')}</p>
-                <h1><span className="home-hero-heading">{pageCopy('home_hero_heading', 'Responsible recycling.')}</span><span>{pageCopy('home_hero_tagline', 'Enterprise confidence.')}</span></h1>
-                <p className="hero-copy">{pageCopy('home_hero_summary', 'Secure IT asset disposition, compliant e-waste processing and traceable circular outcomes.')}</p>
-                <div className="hero-actions"><a className="button button-lime" href={pageUrl('services')}>{pageCopy('home_primary_link', 'Explore our services')} <ArrowRight size={17} /></a></div>
+                <p className="eyebrow light"><span /> {pageCopy('home_hero_eyebrow', 'RESPONSIBLE IT ASSET RECOVERY')}</p>
+                <h1><span className="home-hero-heading">{pageCopy('home_hero_heading', 'Not the end.')}</span><span>{pageCopy('home_hero_tagline', 'A new beginning.')}</span></h1>
+                <p className="hero-copy">{pageCopy('home_hero_summary', 'Van Regen recycles end-of-life electronics and retires IT assets securely, with your data destroyed and every step documented.')}</p>
+                <div className="hero-actions"><a className="button button-lime" href={pageUrl('contact-quote')}>{pageCopy('home_secondary_link', 'Request a Pickup')} <ArrowRight size={17} /></a><a className="button button-ghost" href={pageUrl('services')}>{pageCopy('home_primary_link', 'Explore Services')}</a></div>
               </div>
               <a className="hero-side-link" href={pageUrl('sustainability')}>MATERIALS IN CIRCULATION <ArrowUpRight size={13} /></a>
             </section>
+            {homeTrustItems.length > 0 && <section className="home-trust-strip" aria-label="Van Regen service assurances">
+              {homeTrustItems.map((item, index) => {
+                const Icon = [ShieldCheck, PackageCheck, FileCheck2, Factory][index % 4];
+                return <span key={`${index}-${item}`}><Icon size={18} /> {item}</span>;
+              })}
+            </section>}
+
+            {(pageCopy('home_intro_heading', '') || pageCopy('home_intro_body', '')) && <section className="intro-band">
+              <p className="intro-kicker">{pageCopy('home_intro_eyebrow', '')}</p>
+              <div className="intro-main"><h2 style={{ whiteSpace: 'pre-line' }}>{pageCopy('home_intro_heading', '')}</h2><p>{pageCopy('home_intro_body', '')}</p><a className="text-link" href={pageUrl('about-us')}>{pageCopy('home_intro_link', 'About us')} <ArrowRight size={16} /></a></div>
+              {pageCopy('home_intro_stamp', '') && <div className="intro-stamp"><span style={{ whiteSpace: 'pre-line' }}>{pageCopy('home_intro_stamp', '')}</span></div>}
+            </section>}
 
             {renderedPageContent && <article className="wordpress-content home-content" dangerouslySetInnerHTML={{ __html: renderedPageContent }} />}
 
+            {guidelineServices.length > 0 && <section className="services-section">
+              <div className="section-heading"><div><p className="eyebrow"><span /> {pageCopy('home_services_eyebrow', 'OUR SERVICES')}</p><h2 style={{ whiteSpace: 'pre-line' }}>{pageCopy('home_services_heading', 'Our services')}</h2></div><a className="text-link" href={pageUrl('services')}>{pageCopy('home_services_link', 'All services')} <ArrowRight size={16} /></a></div>
+              <div className="service-directory-grid">{guidelineServices.map((service) => {
+                const Icon = service.icon;
+                return <article className="service-directory-card" key={service.slug}><Icon size={34} aria-hidden="true" /><h3>{service.title}</h3><p>{service.description}</p><a href={service.link}>Explore service <ArrowUpRight size={17} /></a></article>;
+              })}</div>
+            </section>}
+            {projects.length > 0 && <section className="projects-section">
+              <div className="section-heading"><div><p className="eyebrow"><span /> {pageCopy('home_project_eyebrow', 'PROJECTS')}</p><h2 style={{ whiteSpace: 'pre-line' }}>{pageCopy('home_project_heading', 'Projects & Case Studies')}</h2></div><a className="text-link" href={pageUrl('case-studies')}>{pageCopy('home_project_link', 'All projects')} <ArrowRight size={16} /></a></div>
+              <div className="project-grid">{uniqueByUrl(projects).map((item) => <ProjectCard project={item} key={item.id} />)}</div>
+            </section>}
+
             <section className="impact-band">
-              <div className="impact-copy"><p className="eyebrow light"><span /> {pageCopy('home_impact_eyebrow', 'AT A GLANCE')}</p><h2>{pageCopy('home_impact_heading', 'Measured capacity.\nAccountable operations.').split('\n').map((line, index) => <Fragment key={line + index}>{index > 0 && <br />}{line}</Fragment>)}</h2><p>{pageCopy('home_impact_body', 'The corporate profile reports 20,000 MT approved annual e-waste recycling capacity, an 80,000 sq ft Patas facility footprint, and 12+ years of combined leadership and operating experience.')}</p><a className="text-link light-link" href={pageUrl('about-us')}>{pageCopy('home_impact_link', 'About Van Regen')} <ArrowRight size={16} /></a></div>
+              <div className="impact-copy"><p className="eyebrow light"><span /> {pageCopy('home_impact_eyebrow', 'OUR FACILITY AT A GLANCE')}</p><h2>{pageCopy('home_impact_heading', '20,000 MT capacity.\n80,000 sq ft facility.').split('\n').map((line, index) => <Fragment key={line + index}>{index > 0 && <br />}{line}</Fragment>)}</h2><p>{pageCopy('home_impact_body', 'Approved annual e-waste recycling capacity at our Patas, Pune facility, supported by 12+ years of combined leadership and operating experience.')}</p><p className="impact-capacity-note">Capacity figures are approved capacities under our MPCB Consent to Operate, not volumes processed.</p><a className="text-link light-link" href={pageUrl('about-us')}>{pageCopy('home_impact_link', 'About Van Regen')} <ArrowRight size={16} /></a></div>
               <div className="calculator"><div className="calc-head"><span>{pageCopy('home_calculator_label', 'VOLUME ESTIMATOR')}</span><span>{pageCopy('home_calculator_badge', 'ILLUSTRATIVE ONLY')}</span></div><label htmlFor="waste-volume">{pageCopy('home_calculator_volume_label', 'Estimated material volume')} <strong>{wasteKg.toLocaleString()} kg</strong></label><input id="waste-volume" type="range" min="1000" max="100000" step="1000" value={wasteKg} onChange={(event) => setWasteKg(Number(event.target.value))} /><div className="range-labels"><span>1,000 kg</span><span>100,000 kg</span></div><div className="calc-result"><div><Sprout size={19} /><strong>{Math.floor(wasteKg / 1000)}</strong><span>{pageCopy('home_calculator_tree_label', 'illustrative tree equivalents*')}</span></div><p>{pageCopy('home_calculator_notice', '*Based on a hypothetical ratio of one tree per 1,000 kg. No planting or carbon credit is guaranteed by this estimate.')}</p></div></div>
             </section>
 
@@ -2029,10 +2328,10 @@ function App() {
         </>
       ) : (
         <main className="inner-page">
-          {slug === 'projects' ? null : slug === 'social-impact' && socialImpactHeroGallery.length > 0
+          {slug === 'projects' || slug === 'case-studies' ? null : slug === 'social-impact' && socialImpactHeroGallery.length > 0
             ? <section className="hero social-impact-hero"><MediaCarousel title={socialImpactHeroHeading} media={socialImpactHeroGallery} prefersReducedMotion={prefersReducedMotion} /><div className="hero-content"><p className="eyebrow light"><span /> {socialImpactEyebrow}</p><h1>{socialImpactHeroHeading}</h1><p className="hero-copy">{socialImpactHeroSummary}</p><div className="hero-actions"><button type="button" className="button button-lime" onClick={() => document.getElementById('social-impact-metrics')?.scrollIntoView({ behavior: prefersReducedMotion ? 'auto' : 'smooth', block: 'start' })}>{socialImpactExploreLabel}</button><button type="button" className="button button-ghost" onClick={() => document.getElementById('impact-partnership')?.scrollIntoView({ behavior: prefersReducedMotion ? 'auto' : 'smooth', block: 'start' })}>{socialImpactPartnerLabel}</button></div></div></section>
             : usesMediaHero
-            ? <section className={`hero service-hero${slug === 'services' ? ' service-directory-hero' : ''}${isServiceDetail ? ' service-detail-hero' : ''}${slug === 'rare-earth-minerals' ? ' rare-earth-hero' : ''}`}>
+            ? <section className={`hero service-hero${slug === 'services' ? ' service-directory-hero' : ''}${isServiceDetail ? ' service-detail-hero' : ''}${showServiceArtwork ? ' has-service-artwork' : ''}${slug === 'rare-earth-minerals' ? ' rare-earth-hero' : ''}`}>
                 {isServiceDetail
                   ? <div className={`hero-media${heroMediaPoster || heroVideoUrl ? ' has-visual-media' : ''}`} aria-hidden="true" style={heroMediaPoster ? { backgroundImage: `url("${heroMediaPoster}")` } : undefined}>
                       {shouldPlayHeroVideo && <video key={heroVideoUrl} className="hero-video" autoPlay muted loop playsInline preload="auto" poster={heroMediaPoster}>
@@ -2047,22 +2346,78 @@ function App() {
                 <div className="hero-content">
                   <p className="eyebrow light"><span /> {isServiceDetail ? `SERVICES / ${serviceHeroTitle}` : slug === 'services' ? 'OUR SERVICES' : `${siteCopy('brandName', 'VAN REGEN')} / ${title}`}</p>
                   <h1>{serviceHeroTitle}</h1>
-                  <p className="hero-copy">{serviceHeroSummary}</p>
-                  {isServiceDetail && <a className="text-link light-link service-process-link" href="#interactive-service-flow">View our process <ArrowRight size={16} /></a>}
-                  {slug === 'services' && serviceItems.length > 0 && <div className="service-hero-selector" role="group" aria-label="Select a service">
-                    {serviceItems.map((service) => {
+                  {serviceHeroSummary && <p className="hero-copy">{serviceHeroSummary}</p>}
+                  {isServiceDetail && (!api?.restUrl || servicePage) && <a className="text-link light-link service-process-link" href="#interactive-service-flow">View our process <ArrowRight size={16} /></a>}
+                  {slug === 'services' && <div className="service-hero-selector" role="group" aria-label="Select a service">
+                    {guidelineServices.map((service) => {
                       const Icon = service.icon;
                       return <a
                         className="service-hero-select"
                         key={service.slug}
-                        href={service.link || pageUrl(service.slug)}
-                      ><Icon size={20} aria-hidden="true" /><span>{serviceShortNames[service.slug] ?? service.title}</span></a>;
+                        href={service.link}
+                      ><Icon size={20} aria-hidden="true" /><span>{service.shortTitle}</span></a>;
                     })}
                   </div>}
                 </div>
+                {(slug === 'services' || showServiceArtwork) && <div className="services-hero-graphic" aria-hidden="true">
+                  <div className="services-hero-orbit orbit-one" />
+                  <div className="services-hero-orbit orbit-two" />
+                  <div className="services-hero-core">{isServiceDetail ? <HeroServiceIcon size={76} strokeWidth={1.4} /> : <><Recycle size={76} strokeWidth={1.4} /><span>CIRCULAR<br />SERVICES</span></>}</div>
+                  {guidelineServices.slice(0, 6).map((service, index) => {
+                    const Icon = service.icon;
+                    return <span className={`services-hero-node services-node-${index + 1}`} key={service.slug}><Icon size={25} /></span>;
+                  })}
+                  <span className="services-hero-caption">{isServiceDetail ? title : 'ASSESS · RECOVER · RETURN'}</span>
+                </div>}
                 {!isServiceDetail && heroVideoCredit && <p className="hero-video-credit">{heroVideoCredit}</p>}
               </section>
             : <section className={`inner-hero${slug === 'sustainability' ? ' sustainability-hero' : ''}`}><p className="eyebrow"><span /> {siteCopy('brandName', 'VAN REGEN')} / {title}</p><h1>{title}</h1><p>{pageSummary}</p>{slug === 'sustainability' && <div className="sustainability-counter" aria-live="polite"><span className="sustainability-counter-label">E-waste collected &amp; processed</span><div><strong>{sustainabilityProcessedKg === undefined ? '—' : sustainabilityProcessedKg.toLocaleString()}</strong><span>kg</span></div><small>{sustainabilityProcessedKg === undefined ? 'Awaiting verified total' : 'Total entered from verified records'}</small></div>}</section>}
+          {slug === 'industries' && !contentLoading && <section className="industry-directory" aria-label="Industries we serve">
+            {industryIntro && <div className="industry-directory-copy" dangerouslySetInnerHTML={{ __html: industryIntro }} />}
+            <div className="industry-directory-grid">
+              {industryItems.map((industry, index) => {
+                const Icon = industry.icon;
+                return <a className="industry-card" href={industry.link} key={industry.slug} aria-labelledby={`industry-card-${industry.slug}`}>
+                  <div className="industry-card-top"><span className="industry-card-icon"><Icon size={34} strokeWidth={1.5} aria-hidden="true" /></span><span aria-hidden="true">{String(index + 1).padStart(2, '0')}</span></div>
+                  <h3 id={`industry-card-${industry.slug}`}>{industry.title}</h3>
+                  {industry.summary && <p>{industry.summary}</p>}
+                  <span className="industry-card-link">Explore industry <ArrowUpRight size={18} aria-hidden="true" /></span>
+                </a>;
+              })}
+            </div>
+            {!industryItems.length && !contentError && <p>No industry pages have been published yet.</p>}
+            {industryClosing && <div className="industry-directory-copy industry-directory-closing" dangerouslySetInnerHTML={{ __html: industryClosing }} />}
+          </section>}
+          {slug === 'services' && <section className="service-directory" aria-labelledby="service-directory-title">
+            <div className="service-directory-intro">
+              <div>
+                <p className="eyebrow"><span /> OUR CAPABILITIES</p>
+                <h2 id="service-directory-title">{pageCopy('services_heading', 'Core services. Specialist material recovery. One accountable partner.')}</h2>
+              </div>
+              <p>From secure asset retirement to material recovery, each service is scoped around your equipment, compliance requirements and operating priorities.</p>
+            </div>
+            <div className="service-directory-grid">
+              {uniqueByUrl(guidelineServices).map((service, index) => {
+                const Icon = service.icon;
+                return <article className="service-directory-card" key={service.slug}>
+                  <div className="service-card-topline"><span>{String(index + 1).padStart(2, '0')}</span><span>{service.label}</span></div>
+                  <div className="service-card-graphic" aria-hidden="true">
+                    <span className="service-card-gridline" />
+                    <span className="service-card-icon"><Icon size={48} strokeWidth={1.5} /></span>
+                    <span className="service-card-pulse" />
+                  </div>
+                  <h3>{service.title}</h3>
+                  <p>{service.description}</p>
+                  <a href={service.link}>Explore service <ArrowUpRight size={17} /></a>
+                </article>;
+              })}
+            </div>
+            <aside className="service-directory-promise">
+              <div className="service-promise-icon"><PackageCheck size={34} /></div>
+              <div><span>PROJECT-LED DELIVERY</span><h3>Scope, collect, process and document.</h3><p>Every engagement is planned around material type, location, security needs, downstream handling and reporting requirements.</p></div>
+              <a className="button" href={pageUrl('contact-quote')}>Request a Pickup <ArrowRight size={16} /></a>
+            </aside>
+          </section>}
           {slug === 'social-impact' && <section className="social-impact-dashboard" id="social-impact-metrics"><div className="dashboard-intro"><p className="eyebrow"><span /> IMPACT METRICS</p><h2>{pageCopy('social_impact_heading', 'Every Contribution Creates Possibilities.')}</h2></div><div className="impact-grid" style={{ display: 'grid', width: '100%', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', columnGap: '24px', rowGap: '24px' }}>{impactMetrics.map((metric, index) => {
             const metricKey = `${metric.label || 'Impact'}-${index}`;
             const isActive = activeImpactMetric === metricKey;
@@ -2071,17 +2426,17 @@ function App() {
             const activeMetric = impactMetrics.find((metric, index) => `${metric.label || 'Impact'}-${index}` === activeImpactMetric);
             return activeMetric?.description ? <div id="impact-description-panel" className="impact-description-panel" role="region" aria-label={`${activeMetric.label} description`}><p>{cleanText(activeMetric.description)}</p></div> : null;
           })()}</section>}
-          {contentError && <p className="api-message">{contentError}</p>}
           {detailImageUrl && !isServiceDetail && !usesMediaHero && <figure className="detail-featured-image"><img src={detailImageUrl} alt={detailMedia?.alt_text || title} loading="lazy" {...imageAttributes(detailMedia)} /></figure>}
-          {isServiceDetail && <InteractiveServiceFlow
-            slug={servicePage?.slug ?? slug}
+          {isServiceDetail && pageBodyContent && <article className="wordpress-content service-wordpress-content" dangerouslySetInnerHTML={{ __html: pageBodyContent }} />}
+          {isServiceDetail && (!api?.restUrl || servicePage) && <InteractiveServiceFlow
+            slug={currentServiceTemplateSlug}
             serviceName={cleanText(servicePage?.title.rendered ?? '') || serviceFlowNames[slug] || title}
           />}
-          {(servicePage?.slug ?? slug) === 'e-waste-recycling' && <EwastePageContent />}
-          {(servicePage?.slug ?? slug) === 'epr-documentation' && <EprPageContent />}
-          {(servicePage?.slug ?? slug) === 'itad-asset-buyback' && <ItadPageContent />}
-          {(servicePage?.slug ?? slug) === 'data-destruction' && <DataDestructionPageContent />}
-          {(servicePage?.slug ?? slug) === 'rare-earth-minerals' && <RareEarthPageContent />}
+          {!api?.restUrl && currentServiceTemplateSlug === 'e-waste-recycling' && <EwastePageContent />}
+          {!api?.restUrl && currentServiceTemplateSlug === 'epr-documentation' && <EprPageContent />}
+          {!api?.restUrl && currentServiceTemplateSlug === 'itad-asset-buyback' && <ItadPageContent />}
+          {!api?.restUrl && currentServiceTemplateSlug === 'data-destruction' && <DataDestructionPageContent />}
+          {!api?.restUrl && currentServiceTemplateSlug === 'rare-earth-minerals' && <RareEarthPageContent />}
           {isServiceDetail && serviceItems.length > 1 && <section className="related-services" aria-labelledby="related-services-heading">
             <div className="related-services-heading">
               <p className="eyebrow"><span /> RELATED SERVICES</p>
@@ -2101,11 +2456,37 @@ function App() {
             items={visibleClientLogos}
             reducedMotion={prefersReducedMotion}
           />}
-          {pageBodyContent && !['e-waste-recycling', 'epr-documentation', 'itad-asset-buyback', 'data-destruction', 'rare-earth-minerals'].includes(servicePage?.slug ?? slug) && (slug !== 'projects' || isProjectPost) && <article className={`wordpress-content${isProjectPost ? ' projects-content' : ''}`} dangerouslySetInnerHTML={{ __html: pageBodyContent }} />}
+          {pageBodyContent && slug !== 'industries' && !isServiceDetail && (!['projects', 'case-studies'].includes(slug) || isProjectPost) && <article className={`wordpress-content${isProjectPost ? ' projects-content' : ''}`} dangerouslySetInnerHTML={{ __html: pageBodyContent }} />}
           {isProjectPost && projectPhotos.length > 0 && <section className="project-gallery-section"><p className="eyebrow"><span /> PROJECT PHOTOS</p><PhotoCarousel title={title} photos={projectPhotos} /></section>}
           {slug === 'sustainability' && <section className="inner-calculator sustainability-calculator"><div><p className="eyebrow"><span /> MATERIAL RECOVERY MODEL</p><h2>{pageCopy('sustainability_heading', 'Model an illustrative equivalent')}</h2><p>{pageCopy('sustainability_description', 'Illustrative estimates of recovered materials and avoided emissions from collected electronic waste.')}</p><p className="sustainability-disclaimer">{pageCopy('sustainability_factor_note', 'Illustrative assumptions only. Actual material recovery and emissions outcomes require verified project data.')}</p></div><div className="calculator light-calculator"><div className="sustainability-model-controls"><label>Waste stream<select value={wasteModel} onChange={(event) => setWasteModel(event.target.value as typeof wasteModel)}><option value="mixed">Mixed electronics</option><option value="it">IT equipment</option><option value="mobile">Mobile devices</option></select></label><label>Recovery scenario<select value={recoveryScenario} onChange={(event) => setRecoveryScenario(event.target.value as typeof recoveryScenario)}><option value="conservative">Conservative</option><option value="base">Illustrative</option><option value="optimistic">Optimistic</option></select></label></div><label htmlFor="inner-volume">Electronic waste collected <strong>{wasteKg.toLocaleString()} kg</strong></label><input id="inner-volume" type="range" min="1000" max="100000" step="1000" value={wasteKg} onChange={(event) => setWasteKg(Number(event.target.value))} /><div className="sustainability-results" aria-live="polite"><div><strong>{formatModelEstimate(estimatedMetalsKg, 'kg')}</strong><span>Estimated metals recovered</span></div><div><Leaf size={18} /><strong>{formatModelEstimate(estimatedCo2eKg, 'kg CO2e')}</strong><span>Illustrative CO2e avoided</span></div><div><strong>{formatModelEstimate(estimatedEnergyKwh, 'kWh')}</strong><span>Estimated energy recovered</span></div><div><strong>{formatModelEstimate(estimatedLandfillKg, 'kg')}</strong><span>Estimated landfill diverted</span></div><div><strong>{formatModelEstimate(estimatedWaterLitres, 'L')}</strong><span>Illustrative water savings</span></div></div><p className="sustainability-assumptions">{sustainabilityModelNote}</p></div></section>}
-          {slug === 'projects' && <>
-            <section className="project-list"><p className="eyebrow"><span /> PROJECTS</p><h2>{pageCopy('projects_section_heading', 'Selected projects')}</h2><p>{projects.length ? pageCopy('projects_section_description', 'Explore project work and case studies published by Van Regen.') : pageCopy('projects_empty_description', 'Verified project details will appear here once they are added in WordPress.')}</p><div className="project-grid">{projects.map((item) => <ProjectCard project={item} key={item.id} />)}</div></section>
+          {slug === 'blog' && <section className="blog-directory" aria-labelledby="blog-directory-heading">
+            <div className="blog-directory-intro">
+              <p className="eyebrow"><span /> BLOGS &amp; INSIGHTS</p>
+              <h2 id="blog-directory-heading">Practical perspectives on responsible resource recovery.</h2>
+              <p>Updates and guidance for corporate IT, procurement, facilities, sustainability and compliance teams.</p>
+            </div>
+            {blogPosts.length > 0 ? <div className="blog-grid">
+              {blogPosts.map((post) => {
+                const image = post._embedded?.['wp:featuredmedia']?.[0];
+                const postUrl = pageUrl('blog') + `${post.slug}/`;
+                return <article className="blog-card" key={post.id}>
+                  <a className="blog-card-image" href={postUrl} aria-label={`Read ${cleanText(post.title.rendered)}`}>
+                    {image
+                      ? <img src={image.source_url} alt={image.alt_text || cleanText(post.title.rendered)} loading="lazy" decoding="async" {...imageAttributes(image)} />
+                      : <span className="blog-card-placeholder"><Recycle size={42} strokeWidth={1.4} /></span>}
+                  </a>
+                  <div className="blog-card-body">
+                    {post.date && <time dateTime={post.date}>{new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'long', year: 'numeric' }).format(new Date(post.date))}</time>}
+                    <h3><a href={postUrl}>{cleanText(post.title.rendered)}</a></h3>
+                    <p>{cleanText(post.excerpt.rendered)}</p>
+                    <a className="blog-read-more" href={postUrl}>Read article <ArrowUpRight size={16} /></a>
+                  </div>
+                </article>;
+              })}
+            </div> : <div className="blog-empty"><FileCheck2 size={34} /><h3>Insights are being prepared.</h3><p>Published WordPress posts will appear here automatically.</p></div>}
+          </section>}
+          {(slug === 'projects' || slug === 'case-studies') && <>
+            <section className="project-list"><p className="eyebrow"><span /> PROJECTS</p><h2>{pageCopy('projects_section_heading', 'Projects & Case Studies')}</h2><p>{projects.length ? pageCopy('projects_section_description', 'Explore project work and case studies published by Van Regen.') : pageCopy('projects_empty_description', 'Verified project details will appear here once they are added in WordPress.')}</p><div className="project-grid">            {uniqueByUrl(projects).map((item) => <ProjectCard project={item} key={item.id} />)}</div></section>
             <section className="project-gallery-section">
               <div className="project-gallery-intro">
                 <p className="eyebrow"><span /> GALLERY</p>
@@ -2165,10 +2546,15 @@ function App() {
               <button className="button button-lime" type="submit" disabled={formState === 'sending'}>Submit Partnership Enquiry {formState === 'sending' && '...'}</button>
             </>}
           </form></section>}
-          {(slug === 'contact' || slug === 'contact-quote') && <section className="contact-section"><div className="contact-intro"><p className="eyebrow"><span /> {slug === 'contact-quote' ? 'REQUEST A QUOTE' : 'GET IN TOUCH'}</p><h2>{contactFormHeading}</h2><p>{contactFormDescription}</p><div className="contact-details"><address><MapPin size={18} /><span>{pageCopy('contact_address', 'Plant Gat No. 182, Baramati Road, Near Palkhi Mahamarg, Patas, Tal. Daund, Dist. Pune, Maharashtra - 412219')}</span></address>{contactEmails.map((email) => <a href={`mailto:${email}`} key={email}><Mail size={18} /><span>{email}</span></a>)}{contactPhones.map((phone) => <a href={`tel:${phone.replace(/[^\d+]/g, '')}`} key={phone}><Phone size={18} /><span>{phone}</span></a>)}</div><div className="contact-note"><ShieldCheck size={18} /><span>{pageCopy('contact_privacy_note', 'Your information is used to respond to this inquiry. Please do not include sensitive personal information.')}</span></div></div><form className="inquiry-form" onSubmit={submitInquiry}>
+          {(slug === 'contact' || slug === 'contact-quote') && <section className="contact-section"><div className="contact-intro"><p className="eyebrow"><span /> {slug === 'contact-quote' ? 'REQUEST A PICKUP' : 'GET IN TOUCH'}</p><h2>{contactFormHeading}</h2><p>{contactFormDescription}</p><div className="contact-details"><address><MapPin size={18} /><span>{pageCopy('contact_address', 'Plant Gat No. 182, Baramati Road, Near Palkhi Mahamarg, Patas, Tal. Daund, Dist. Pune, Maharashtra - 412219')}</span></address>{contactEmails.map((email) => <a href={`mailto:${email}`} key={email}><Mail size={18} /><span>{email}</span></a>)}{contactPhones.map((phone) => <a href={`tel:${phone.replace(/[^\d+]/g, '')}`} key={phone}><Phone size={18} /><span>{phone}</span></a>)}</div><div className="contact-note"><ShieldCheck size={18} /><span>{pageCopy('contact_privacy_note', 'Your information is used to respond to this inquiry. Please do not include sensitive personal information.')}</span></div></div><form className="inquiry-form" onSubmit={submitInquiry}>
             {formState === 'sent' ? <div className="form-success" role="status"><Check size={22} /><div><strong>{formSuccessMessage}</strong><p>The team will follow up using the contact details you provided.</p></div></div> : <>
               <div className="form-row"><label>Your name<input required autoComplete="name" value={inquiry.name} onChange={(event) => updateInquiry('name', event.target.value)} /></label><label>Company<input required autoComplete="organization" value={inquiry.company} onChange={(event) => updateInquiry('company', event.target.value)} /></label></div>
               <div className="form-row"><label>Work email<input required type="email" autoComplete="email" value={inquiry.email} onChange={(event) => updateInquiry('email', event.target.value)} /></label><label>Phone<input required type="tel" autoComplete="tel" value={inquiry.phone} onChange={(event) => updateInquiry('phone', event.target.value)} /></label></div>
+              {slug === 'contact-quote' && <>
+                <div className="form-row"><label>City<input required value={inquiry.city} onChange={(event) => updateInquiry('city', event.target.value)} /></label><label>Industry<select required value={inquiry.industry} onChange={(event) => updateInquiry('industry', event.target.value)}><option value="">Select industry</option><option>IT & ITES</option><option>Banking & Financial Services</option><option>Manufacturing</option><option>Telecom & Data Centers</option><option>Healthcare & Pharmaceuticals</option><option>Education & Institutions</option><option>Other</option></select></label></div>
+                <label>Pickup address<textarea required rows={3} value={inquiry.pickupAddress} onChange={(event) => updateInquiry('pickupAddress', event.target.value)} /></label>
+                <div className="form-row"><label>Data destruction needed<select required value={inquiry.dataDestruction} onChange={(event) => updateInquiry('dataDestruction', event.target.value)}><option value="">Select</option><option>Yes</option><option>No</option><option>Not sure</option></select></label><label>Preferred pickup date<input type="date" value={inquiry.preferredPickupDate} onChange={(event) => updateInquiry('preferredPickupDate', event.target.value)} /></label></div>
+              </>}
               {slug === 'contact-quote' && <div className="inquiry-services">
                 <p className="inquiry-products-heading">Services, products and quantities</p>
                 {inquiry.services.map((selection, serviceIndex) => {
@@ -2248,45 +2634,88 @@ function App() {
                 <span id="inquiry-attachment-note">PDF, Word, Excel, JPG, PNG or WebP; maximum 2 MB.</span>
               </label>}
               <label className="honeypot" aria-hidden="true">Leave this field empty<input tabIndex={-1} autoComplete="off" value={inquiry.website} onChange={(event) => updateInquiry('website', event.target.value)} /></label>
-              <label className="consent"><input required type="checkbox" checked={inquiry.consent} onChange={(event) => updateInquiry('consent', event.target.checked)} /><span>I agree to be contacted about this inquiry.</span></label>
+              <label className="consent"><input required type="checkbox" checked={inquiry.consent} onChange={(event) => updateInquiry('consent', event.target.checked)} /><span>I agree to Van Regen contacting me about this request.{privacyNavigation && <> See our <a href={privacyNavigation.url}>Privacy Policy</a>.</>}</span></label>
               {formError && <p className="form-error" role="alert">{formError}</p>}
-              <button className="button button-dark" type="submit" disabled={formState === 'sending'}>{formState === 'sending' ? 'Sending...' : 'Send inquiry'} <ArrowRight size={17} /></button>
+              <button className="button button-dark" type="submit" disabled={formState === 'sending' || (slug === 'contact-quote' && (contentLoading || serviceItems.length === 0))}>{formState === 'sending' ? 'Sending...' : 'Submit request'} <ArrowRight size={17} /></button>
             </>}</form></section>}
-          {!isServiceDetail && !content && !['services', 'sustainability', 'projects', 'contact', 'contact-quote', 'social-impact'].includes(slug) && <section className="page-placeholder"><p>Page content is ready to be managed in the WordPress editor.</p><a className="text-link dark-link" href={pageUrl('contact')}>Discuss a project <ArrowRight size={16} /></a></section>}
+          {!contentLoading && !contentError && !isServiceDetail && !content && !['services', 'sustainability', 'projects', 'contact', 'contact-quote', 'social-impact'].includes(slug) && <section className="page-placeholder"><p>No page content has been published yet.</p><a className="text-link dark-link" href={pageUrl('contact')}>Discuss a project <ArrowRight size={16} /></a></section>}
         </main>
       )}
 
       <footer className="site-footer">
+        <div className="footer-cta">
+          <div>
+            <p className="eyebrow"><span /> {siteCopy('footerCtaEyebrow', 'TALK TO OUR TEAM')}</p>
+            <h2 style={{ whiteSpace: 'pre-line' }}>{siteCopy('footerCtaHeading', 'Have equipment to retire? Let’s give it a better ending.')}</h2>
+            <p>Speak with our team about asset valuation, secure data destruction, e-waste recycling and bulk disposal requirements.</p>
+          </div>
+          <div className="footer-cta-actions">
+            <a className="button" href={pageUrl('contact-quote')}>{siteCopy('footerCtaButton', 'Request a Pickup')} <ArrowRight size={16} /></a>
+            <a className="button button-outline-light" href={pageUrl('contact')}>{siteCopy('footerCta', 'Contact Our Team')}</a>
+          </div>
+        </div>
         <div className="footer-top">
           <div className="footer-about">
             <a className="brand footer-brand" href={pageUrl('home')}>
-              <span className="brand-mark"><img className="brand-logo" src={api?.logoUrl || defaultLogo} alt="" width={768} height={768} decoding="async" /></span>
-              <span className="brand-name">{siteCopy('brandName', 'VAN REGEN')}<small>{siteCopy('brandTagline', 'RESPONSIBLE RESOURCE RECOVERY')}</small></span>
+              <span className="brand-mark"><img className="brand-logo" src={siteContent?.site.logo?.url || api?.logoUrl || defaultLogo} alt="Van Regen Pvt. Ltd." width={768} height={768} decoding="async" /></span>
+              <span className="brand-name">{brandName}{brandTagline && <small>{brandTagline}</small>}</span>
             </a>
-            <p>{siteCopy('footerStatement', 'Resource recovery for a world\nthat keeps moving.').split('\n').map((line, index) => <Fragment key={line + index}>{index > 0 && <br />}{line}</Fragment>)}</p>
+            <p style={{ whiteSpace: 'pre-line' }}>{siteCopy('footerStatement', 'IT asset disposition, secure data destruction, e-waste recycling and resource recovery.')}</p>
+            <div className="footer-socials" aria-label="Social media and messaging">
+              {socialUrls.map((url) => {
+                if (!URL.canParse(url)) {
+                  console.error('A social link has an invalid URL and cannot be displayed.', url);
+                  return null;
+                }
+                const host = new URL(url).hostname.replace(/^www\./, '').toLowerCase();
+                const label = host.includes('linkedin.com') ? 'in' : host.includes('youtube.com') ? 'YT' : host.includes('instagram.com') ? 'IG' : host.includes('wa.me') ? null : '';
+                return label ? <a key={url} href={url} target="_blank" rel="noopener noreferrer" aria-label={host}>{label}</a> : host.includes('wa.me') ? <a key={url} href={url} target="_blank" rel="noopener noreferrer" aria-label="WhatsApp Van Regen"><MessageCircle size={20} /></a> : null;
+              })}
+            </div>
           </div>
-          <nav className="footer-column footer-explore" aria-label="Footer navigation">
-            <h2>Explore</h2>
-            {navigationItems.map((item) => <a key={item.id} href={item.url} target={item.target || undefined}>{cleanText(item.title)} <ArrowUpRight size={13} /></a>)}
-          </nav>
           <div className="footer-column footer-services">
-            <h2>Services</h2>
-            {(navigationItems.find((item) => cleanText(item.title).toLowerCase() === 'services')?.children ?? [])
+            <h2>Our Services</h2>
+            {(servicesNavigation?.children ?? [])
               .filter((item) => cleanText(item.title).length > 0)
-              .map((item) => <a key={item.id} href={item.url} target={item.target || undefined}>{cleanText(item.title)} <ArrowUpRight size={13} /></a>)}
+              .map((item) => <a key={item.id} href={item.url} target={item.target || undefined} rel={item.target === '_blank' ? 'noopener noreferrer' : undefined}>{cleanText(item.title)}</a>)}
           </div>
-          <div className="footer-cta-card">
-            <span>READY TO PLAN YOUR NEXT STEP?</span>
-            <h2>Let’s move materials forward.</h2>
-            <p>Share your requirements and our team can help define the right scope.</p>
-            <a className="footer-contact" href={pageUrl('contact')}>{siteCopy('footerCta', 'Start a conversation')} <ArrowUpRight size={17} /></a>
+          <nav className="footer-column footer-company" aria-label="Company and resources">
+            <h2>Company</h2>
+            {companyNavigation.map((item) => <a key={item.id} href={item.url} target={item.target || undefined} rel={item.target === '_blank' ? 'noopener noreferrer' : undefined}>{cleanText(item.title)}</a>)}
+            <h2>Resources</h2>
+            {(resourcesNavigation?.children ?? []).map((item) => <a key={item.id} href={item.url} target={item.target || undefined} rel={item.target === '_blank' ? 'noopener noreferrer' : undefined}>{cleanText(item.title)}</a>)}
+          </nav>
+          <div className="footer-column footer-contact-details">
+            <h2>Contact Us</h2>
+            {footerAddress && <p>{footerAddress}</p>}
+            {footerPhones.map((phone) => <a key={phone} href={`tel:${phone.replace(/[^\d+]/g, '')}`}><Phone size={15} /> {phone}</a>)}
+            {whatsappUrl && <a href={whatsappUrl}><MessageCircle size={15} /> WhatsApp</a>}
+            {footerEmails.map((email) => <a key={email} href={`mailto:${email}`}><Mail size={15} /> {email}</a>)}
           </div>
         </div>
         <div className="footer-bottom">
-          <span>© {new Date().getFullYear()} {siteCopy('companyName', 'VAN REGEN PRIVATE LIMITED')}</span>
-          <p className="footer-credit">{siteCopy('footerCredit', 'Website By Money Way Digital Marketing Solutions')}</p>
+          <span>© {new Date().getFullYear()} {siteCopy('companyName', 'Van Regen Pvt. Ltd.')} All rights reserved.</span>
+          {siteCopy('footerCredit', '') && <p className="footer-credit">{siteCopy('footerCredit', '')}</p>}
+          <nav aria-label="Legal links">
+            {legalNavigation.map((item) => <a key={item.id} href={item.url}>{cleanText(item.title)}</a>)}
+            <button type="button" onClick={() => setCookiePreferencesOpen(true)}>Cookie Preferences</button>
+          </nav>
         </div>
       </footer>
+      {cookiePreferencesOpen && <div className="cookie-consent-backdrop" role="presentation" onMouseDown={() => setCookiePreferencesOpen(false)}>
+        <section className="cookie-consent" role="dialog" aria-modal="true" aria-labelledby="cookie-consent-title" onMouseDown={(event) => event.stopPropagation()}>
+          <button className="cookie-consent-close" type="button" aria-label="Close cookie preferences" onClick={() => setCookiePreferencesOpen(false)}><X size={20} /></button>
+          <p className="eyebrow"><span /> PRIVACY</p>
+          <h2 id="cookie-consent-title">Cookie preferences</h2>
+          <p>Essential storage is required for basic website functions. Choose whether anonymous analytics may be used when analytics is enabled.</p>
+          <label><input type="checkbox" checked disabled /> Essential storage <span>Always active</span></label>
+          <label><input type="checkbox" checked={analyticsConsent} onChange={(event) => setAnalyticsConsent(event.target.checked)} /> Anonymous analytics <span>Optional</span></label>
+          <div className="cookie-consent-actions">
+            <button className="button button-outline" type="button" onClick={() => saveCookiePreferences(false)}>Essential only</button>
+            <button className="button" type="button" onClick={() => saveCookiePreferences(analyticsConsent)}>Save preferences</button>
+          </div>
+        </section>
+      </div>}
       {activeGallery && <div className="gallery-modal" role="dialog" aria-modal="true" aria-labelledby="gallery-modal-title" onClick={() => setActiveGallery(null)}>
         <div className="gallery-modal-panel" onClick={(event) => event.stopPropagation()}>
           <div className="gallery-modal-header">

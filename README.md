@@ -25,23 +25,36 @@ Run commands from `wp-content/themes/vanregen`:
 ```powershell
 npm.cmd install
 npm.cmd run typecheck
+npm.cmd test
 npm.cmd run build
 ```
 
 The theme loads production assets from `assets/dist`.
+The frontend regression tests use Node's built-in TypeScript support (Node 22.18+ or 24).
 
-For a standalone frontend preview:
+For a WordPress-backed frontend development preview:
 
 ```powershell
 npm.cmd run dev -- --host 127.0.0.1
 ```
 
-WordPress REST content and inquiry submission require the complete WordPress site to be installed and active.
+The development server reads the same route-specific configuration as the live WordPress page, including its content API, navigation and hero media. WordPress must be running (default `http://localhost/`). Set `VANREGEN_WORDPRESS_URL` in the theme's local Vite environment when WordPress uses another base URL or subdirectory. Preview navigation uses WordPress's canonical links. An unavailable backend shows an explicit retry message instead of unrelated static content.
 
 ## Updating WordPress content
 
 - Edit page copy, titles, and descriptions under **Pages**.
+- Edit service titles, summaries and body content under **Services**. Service detail pages and overview cards use published WordPress content. Older detailed templates are fallback-only when WordPress configuration is absent; the normal development preview loads the actual WordPress configuration.
+- ITAD & Asset Buyback and Secure Data Destruction retain the videos configured on their original service records through a one-time migration to their canonical records. Existing canonical hero settings, including explicitly cleared fields, are not overwritten.
+- The Industries overview displays clickable cards for published child pages of **Pages > Industries**, using their titles, summaries and permalinks. The existing coverage list becomes the card grid without duplicating its entries; surrounding editor content is preserved.
+- Blog and FAQs pages live under **Resources** at `/resources/blog/` and `/resources/faqs/`. The resource-path repair moves existing legacy pages without replacing their IDs, content, or metadata; existing canonical pages are left unchanged.
+- Manage blog articles under **Posts**; their public URLs use `/resources/blog/{slug}/`.
 - Manage frontend copy with each page's **Van Regen Frontend Copy** fields.
+- Edit pickup form headings, contact details and privacy text on **Pages > Request a Pickup**. The frontend reads this canonical page, not the legacy quote page.
+- Footer address, primary phone and primary email follow the shared content API's contact settings.
+- Global brand, top-bar labels, footer statement, closing call-to-action and credit use the Home page's frontend-copy fields. Explicitly cleared optional fields stay blank.
+- Home hero buttons, trust text, introduction, service directory and published-project section use their existing editor fields. The Services overview heading also follows its editor field; page-copy fields no longer replace explicitly blank saved text with template defaults.
+- Footer contacts include all configured phone numbers and emails, without hardcoded secondary contacts. WhatsApp follows the configured social URL; removing social links removes their footer entries.
+- Footer company/resources links follow managed navigation, including renamed labels and new-tab settings. Legal links appear only when their WordPress pages are published.
 - Add published projects under **Projects**.
 - Set a project featured image for its card and use **Project Photos** for its gallery.
 - Manage the separate Projects page gallery and section copy under **Pages > Projects**.
@@ -51,6 +64,19 @@ WordPress REST content and inquiry submission require the complete WordPress sit
 - Set the logo under **Appearance > Customize > Site Identity**. The bundled copper-toned logo is used when no custom logo is configured.
 
 The layout and interactive calculator remain theme-controlled rather than WordPress-editable content.
+Service cards and related links use the published service permalink. Legacy fallback routes resolve to the five canonical service pages, including when WordPress is installed in a subdirectory. Education navigation aliases are normalized before duplicate removal, without reordering administrator-managed navigation.
+Content loading failures show a retry action rather than an editor placeholder. Pickup submission remains disabled until service choices are available. On mobile, Escape closes the active dropdown first, then the navigation panel, returning keyboard focus to the appropriate toggle.
+
+Starter pages and services are seeded once. Later requests do not recreate records an administrator deletes, and example case studies are no longer auto-published. Existing project records and galleries are preserved. Content-kit migrations log failed writes and do not mark themselves complete on failure. Redirected legacy Contact, Quote, Education and Projects pages are kept as drafts when their canonical destination is published; their existing redirects continue to work.
+
+## Content API
+
+- `GET /wp-json/vanregen/v1/site-content` returns shared site data, navigation and published content.
+- Use `page` (minimum 1) and `per_page` (1–200, default 200) to retrieve all records. The response includes `pagination`, `X-WP-Total` and `X-WP-TotalPages`; invalid or out-of-range requests return HTTP 400.
+- Titles and navigation labels are plain text. `gallery` is a flat, ordered list of unique media URLs.
+- `site.copy` exposes shared frontend copy from the same helper as the initial theme configuration. `site.contact.emails` and `site.contact.phones` include configured contact lists (Organization primary first); existing singular fields remain compatible. `site.legal_navigation` contains only published legal-page links.
+- Exported robots directives inherit the site-wide indexing setting unless the item overrides it. The standard WordPress REST sitemap-exclusion meta field is boolean.
+- `GET /wp-json/vanregen/v1/site-content/missing` requires an administrator and includes missing fields and unpublished/review statuses.
 
 ## Hero media
 
@@ -58,11 +84,9 @@ Each Page, Service, Project, and Post has a **Hero Media** box.
 
 - Choose an image or video from the WordPress Media Library for that record only.
 - Hero video URLs are included in the initial page configuration for faster playback. Use web-optimized MP4 files with streaming metadata at the beginning.
-- Home and individual Service heroes display animated artwork.
-- The saved media is not deleted when the animated hero is used.
-- The home hero includes interactive 3D devices and a growing banyan scene.
-- Reduced-motion preferences display the completed scene.
-- Service heroes use local Three.js artwork and reuse circuit board, hard drive, and smartphone models where appropriate.
+- Assigned hero images and videos are displayed without replacing the saved media.
+- Service heroes without assigned media use a lightweight static service illustration.
+- Reduced-motion preferences disable autoplaying hero videos; configured poster images remain visible.
 - Social Impact uses its dedicated mixed-photo/video carousel.
 - Project galleries support previous/next controls, arrow keys, and touch swipes.
 
@@ -138,6 +162,7 @@ Contact and quote submissions appear under **Website Inquiries**.
 - Quote requests and their optional PDF, Word, Excel, JPG, PNG, or WebP attachments (up to 2 MB) are emailed to info@vanregen.in. Authorized users can also download attachments from the saved inquiry; they are not publicly accessible.
 - Sent replies are recorded on the inquiry.
 - Customer responses arrive in the configured email inbox.
+- Pickup submissions require city, pickup address, industry and a data-destruction selection; an optional pickup date must be a valid calendar date. Legacy quote payloads without pickup fields remain supported.
 
 ## 3D assets
 
@@ -151,17 +176,31 @@ Included 3D sources include Poly Haven, Mint, Grab3D, and Innerscene models used
 
 ## Testing
 
+Run the standalone resource-path migration and SEO/routing regression tests from the repository root:
+
+```powershell
+php wp-content\plugins\vanregen-content\tests\resource-paths.php
+php wp-content\themes\vanregen\tests\seo.php
+```
+
+The resource-path test intentionally simulates one failed write to verify retry behavior; its error-log message is expected.
+
 With local WordPress configured, run the inquiry attachment validation checks with:
 
 ```powershell
 php wp-content\plugins\vanregen-content\tests\inquiry-attachments.php
+php wp-content\plugins\vanregen-content\tests\content-api.php
 ```
+
+These WordPress integration tests create temporary draft pages/private inquiries and remove them afterward. The inquiry test intercepts email locally; it does not send SMTP messages. The content API/editor test requires an existing local administrator.
 
 ### Local URL checks
 
 - Home: `http://localhost/`
 - Social Impact: `http://localhost/social-impact/`
-- Rare Earth Minerals: `http://localhost/capabilities/rare-earth-minerals/`
+- Rare Earth Minerals: `http://localhost/services/rare-earth-minerals/`
+- Blog: `http://localhost/resources/blog/`
+- FAQs: `http://localhost/resources/faqs/`
 - Contact: `http://localhost/contact/`
 - Quote: `http://localhost/contact-quote/`
 

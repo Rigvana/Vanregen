@@ -8,7 +8,9 @@ const mount = document.getElementById('vanregen-root');
 if (mount) {
   createRoot(mount).render(
     <React.StrictMode>
-      <App />
+      {window.vanRegenConfigError
+        ? <div role="alert" className="content-state"><p>{window.vanRegenConfigError}</p><button type="button" onClick={() => window.location.reload()}>Retry</button></div>
+        : <App />}
     </React.StrictMode>,
   );
 }

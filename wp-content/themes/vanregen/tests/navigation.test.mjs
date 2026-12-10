@@ -1,0 +1,47 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { deduplicateNavigation, resolvePageUrl } from '../src/navigation.ts';
+
+test('legacy service links resolve to canonical service routes', () => {
+  for (const [slug, path] of [
+    ['data-destruction', 'secure-data-destruction'],
+    ['it-asset-buyback', 'itad-and-asset-buyback'],
+    ['it-asset-disposition', 'itad-and-asset-buyback'],
+    ['epr-compliance', 'epr-documentation'],
+    ['rare-earth-recovery', 'rare-earth-minerals'],
+  ]) {
+    assert.equal(resolvePageUrl(slug), `/services/${path}/`);
+  }
+});
+
+test('configured links take precedence and fallback links preserve a WordPress subdirectory', () => {
+  assert.equal(resolvePageUrl('epr-compliance', { 'epr-documentation': 'https://example.test/custom-epr/' }), 'https://example.test/custom-epr/');
+  assert.equal(resolvePageUrl('education', {}, 'https://example.test/VanRegen'), 'https://example.test/VanRegen/industries/education-institutions/');
+  assert.equal(resolvePageUrl('home', {}, 'https://example.test/VanRegen/'), 'https://example.test/VanRegen/');
+});
+
+test('Education aliases collapse to one canonical link regardless of record order', () => {
+  const base = 'https://example.test/VanRegen/';
+  const canonical = `${base}industries/education-institutions/`;
+  const legacy = { title: 'Education & Institutions', url: `${base}industries/education/` };
+  const current = { title: 'Education & Institutions', url: canonical };
+  for (const items of [[legacy, current], [current, legacy]]) {
+    const result = deduplicateNavigation(items, base, canonical);
+    assert.equal(result.length, 1);
+    assert.equal(result[0].url, canonical);
+  }
+});
+
+test('navigation handles relative duplicates without conflating case-sensitive routes', () => {
+  const items = [
+    { title: 'Services', url: '/services/' },
+    { title: 'Service overview', url: 'https://example.test/services' },
+    { title: 'Uppercase resource', url: '/Guide/' },
+    { title: 'Lowercase resource', url: '/guide/' },
+    { title: 'External education', url: 'https://elsewhere.test/industries/education/' },
+  ];
+  assert.deepEqual(
+    deduplicateNavigation(items, 'https://example.test/', 'https://example.test/industries/education-institutions/').map((item) => item.title),
+    ['Services', 'Uppercase resource', 'Lowercase resource', 'External education'],
+  );
+});

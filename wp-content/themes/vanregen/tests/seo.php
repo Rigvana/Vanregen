@@ -10,7 +10,12 @@ class WP_Post {
     public $ID, $post_type, $post_name, $post_status, $post_title, $post_excerpt, $post_content;
 }
 function add_action(...$args) {}
-function add_filter(...$args) {}
+function add_filter(...$args) {
+    $GLOBALS['filters'][$args[0]][] = $args[1];
+}
+function add_rewrite_rule($pattern, $query, $position) {
+    $GLOBALS['rewrites'][$pattern] = $query;
+}
 function remove_action(...$args) {}
 function get_option($key) {
     return $GLOBALS['options'][$key] ?? false;
@@ -34,6 +39,9 @@ function get_page_by_path($slug, $output, $type) {
 }
 function get_permalink($post) {
     return 'https://example.test/' . $post->post_type . '/' . $post->post_name . '/';
+}
+function wp_force_plain_post_permalink($post) {
+    return $post->post_status === 'draft';
 }
 function home_url($path) {
     return 'https://example.test' . $path;
@@ -210,6 +218,16 @@ function post($id, $type, $slug, $status = 'publish') {
 }
 
 require dirname(__DIR__) . '/functions.php';
+
+expect(in_array('vanregen_blog_post_permalink', $GLOBALS['filters']['post_link'] ?? array(), true), 'standard WordPress posts use the blog permalink filter');
+$article = post(12, 'post', 'asset-retirement');
+expect(vanregen_blog_post_permalink('https://example.test/old-path/', $article) === 'https://example.test/resources/blog/asset-retirement/', 'blog permalinks match the Resources route');
+expect(vanregen_blog_post_permalink('https://example.test/old-path/', $article, true) === 'https://example.test/resources/blog/%postname%/', 'blog slug remains editable in sample permalinks');
+expect(vanregen_blog_post_permalink('https://example.test/?p=12', post(12, 'post', '', 'draft')) === 'https://example.test/?p=12', 'unpublished blog preview links are preserved');
+expect(vanregen_blog_post_permalink('https://example.test/contact/', post(13, 'page', 'contact')) === 'https://example.test/contact/', 'blog permalink filter leaves pages unchanged');
+vanregen_register_blog_rewrites();
+expect(($GLOBALS['rewrites']['^resources/blog/([^/]+)/?$'] ?? '') === 'index.php?name=$matches[1]', 'canonical blog detail route resolves WordPress posts');
+expect(($GLOBALS['rewrites']['^blog/([^/]+)/?$'] ?? '') === 'index.php?name=$matches[1]', 'legacy blog detail URLs still resolve for canonical redirects');
 
 $GLOBALS['options'] = array('page_on_front' => 1, 'blog_public' => 1);
 if (($argv[1] ?? '') === 'robots-private') {

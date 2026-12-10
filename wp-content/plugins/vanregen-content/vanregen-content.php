@@ -118,7 +118,7 @@ function vanregen_register_content_types() {
         'public' => true,
         'show_in_rest' => true,
         'has_archive' => false,
-        'rewrite' => array('slug' => 'capabilities'),
+        'rewrite' => array('slug' => 'services'),
         'menu_icon' => 'dashicons-recycle',
         'supports' => array('title', 'editor', 'excerpt', 'thumbnail', 'custom-fields', 'revisions'),
     ));
@@ -133,7 +133,7 @@ function vanregen_register_content_types() {
         'public' => true,
         'show_in_rest' => true,
         'has_archive' => false,
-        'rewrite' => array('slug' => 'projects'),
+        'rewrite' => array('slug' => 'case-studies'),
         'menu_icon' => 'dashicons-hammer',
         'supports' => array('title', 'editor', 'excerpt', 'thumbnail', 'custom-fields', 'revisions'),
     ));
@@ -183,8 +183,87 @@ function vanregen_register_content_types() {
         'capabilities' => array('create_posts' => 'do_not_allow'),
         'map_meta_cap' => true,
     ));
+
+    register_post_type('vr_nav_item', array(
+        'labels' => array(
+            'name' => __('Navigation Dropdown Items', 'vanregen-content'),
+            'singular_name' => __('Navigation Dropdown Item', 'vanregen-content'),
+            'menu_name' => __('Navigation Items', 'vanregen-content'),
+            'add_new_item' => __('Add Navigation Item', 'vanregen-content'),
+            'edit_item' => __('Edit Navigation Item', 'vanregen-content'),
+        ),
+        'public' => false,
+        'show_ui' => true,
+        'show_in_menu' => true,
+        'show_in_rest' => true,
+        'rest_base' => 'navigation-items',
+        'exclude_from_search' => true,
+        'publicly_queryable' => false,
+        'has_archive' => false,
+        'rewrite' => false,
+        'menu_icon' => 'dashicons-menu',
+        'supports' => array('title', 'page-attributes'),
+    ));
 }
 add_action('init', 'vanregen_register_content_types');
+
+function vanregen_navigation_groups() {
+    return array(
+        'primary' => __('Primary Navigation', 'vanregen-content'),
+        'industries' => __('Industries', 'vanregen-content'),
+        'about-us' => __('About Us', 'vanregen-content'),
+        'sustainability' => __('Sustainability', 'vanregen-content'),
+        'resources' => __('Resources', 'vanregen-content'),
+    );
+}
+
+function vanregen_navigation_item_meta_box($post) {
+    wp_nonce_field('vanregen_save_navigation_item', 'vanregen_navigation_item_nonce');
+    $group = (string) get_post_meta($post->ID, 'vanregen_nav_group', true);
+    $url = (string) get_post_meta($post->ID, 'vanregen_nav_url', true);
+    echo '<p><label for="vanregen_nav_group"><strong>' . esc_html__('Dropdown', 'vanregen-content') . '</strong></label>';
+    echo '<select class="widefat" id="vanregen_nav_group" name="vanregen_nav_group">';
+    echo '<option value="">' . esc_html__('Select a dropdown', 'vanregen-content') . '</option>';
+    foreach (vanregen_navigation_groups() as $key => $label) {
+        echo '<option value="' . esc_attr($key) . '"' . selected($group, $key, false) . '>' . esc_html($label) . '</option>';
+    }
+    echo '</select></p>';
+    echo '<p><label for="vanregen_nav_url"><strong>' . esc_html__('Destination URL', 'vanregen-content') . '</strong></label>';
+    echo '<input class="widefat" type="url" id="vanregen_nav_url" name="vanregen_nav_url" value="' . esc_attr($url) . '" placeholder="' . esc_attr(home_url('/path/')) . '" required></p>';
+    echo '<p class="description">' . esc_html__('Use Order under Page Attributes to control this item’s position in the dropdown.', 'vanregen-content') . '</p>';
+}
+
+function vanregen_add_navigation_item_meta_box() {
+    add_meta_box('vanregen-navigation-item-details', __('Dropdown Settings', 'vanregen-content'), 'vanregen_navigation_item_meta_box', 'vr_nav_item', 'normal', 'high');
+}
+add_action('add_meta_boxes_vr_nav_item', 'vanregen_add_navigation_item_meta_box');
+
+function vanregen_save_navigation_item($post_id) {
+    if (!isset($_POST['vanregen_navigation_item_nonce'])
+        || !wp_verify_nonce(sanitize_text_field(wp_unslash($_POST['vanregen_navigation_item_nonce'])), 'vanregen_save_navigation_item')
+        || (defined('DOING_AUTOSAVE') && DOING_AUTOSAVE)
+        || wp_is_post_revision($post_id)
+        || !current_user_can('edit_post', $post_id)) {
+        return;
+    }
+    $group = isset($_POST['vanregen_nav_group']) ? sanitize_key(wp_unslash($_POST['vanregen_nav_group'])) : '';
+    $url = isset($_POST['vanregen_nav_url']) ? esc_url_raw(wp_unslash($_POST['vanregen_nav_url'])) : '';
+    if (!array_key_exists($group, vanregen_navigation_groups())) {
+        $group = '';
+    }
+    update_post_meta($post_id, 'vanregen_nav_group', $group);
+    update_post_meta($post_id, 'vanregen_nav_url', $url);
+}
+add_action('save_post_vr_nav_item', 'vanregen_save_navigation_item');
+
+function vanregen_refresh_service_rewrites() {
+    if (get_option('vanregen_guideline_rewrite_version') === 'section-01-2026-12-v4') {
+        return;
+    }
+    flush_rewrite_rules(false);
+    update_option('vanregen_guideline_rewrite_version', 'section-01-2026-12-v4', false);
+}
+add_action('init', 'vanregen_refresh_service_rewrites', 30);
 
 function vanregen_sanitize_network_type($value) {
     $value = sanitize_key($value);
@@ -348,7 +427,7 @@ function vanregen_inquiry_admin_field($post_id, $meta_key, $content_label) {
     }
 
     $content = (string) get_post_field('post_content', $post_id);
-    $pattern = '/^' . preg_quote($content_label, '/') . ':\s*(.*?)\s*$/mi';
+    $pattern = '/^' . preg_quote($content_label, '/') . ':[^\S\r\n]*([^\r\n]*)/mi';
     return preg_match($pattern, $content, $matches) ? trim($matches[1]) : '';
 }
 
@@ -735,7 +814,7 @@ function vanregen_page_copy_defaults() {
         'vanregen_global_footer_statement' => "Responsible resource recovery.\nEnterprise confidence.",
         'vanregen_global_footer_cta' => 'Start a conversation',
         'vanregen_global_footer_note' => '',
-        'vanregen_global_footer_credit' => 'Website By Money Way Digital Marketing Solutions',
+        'vanregen_global_footer_credit' => '',
         'vanregen_home_hero_eyebrow' => 'CORPORATE PROFILE / 2026',
         'vanregen_home_hero_heading' => 'Responsible recycling.',
         'vanregen_home_hero_tagline' => 'Enterprise confidence.',
@@ -791,7 +870,7 @@ function vanregen_page_copy_defaults() {
         'vanregen_sustainability_factor_note' => 'Illustrative starter assumptions only. These factors are not measured outcomes; replace them with owner-approved, verified project data before making environmental claims.',
         'vanregen_projects_empty_heading' => 'Project stories are being prepared.',
         'vanregen_projects_empty_description' => 'Verified project details will appear here once they are added in WordPress.',
-        'vanregen_projects_section_heading' => 'Selected projects',
+        'vanregen_projects_section_heading' => 'Projects & Case Studies',
         'vanregen_projects_section_description' => 'Explore project work and case studies published by Van Regen.',
         'vanregen_projects_gallery_heading' => 'Project gallery',
         'vanregen_projects_gallery_description' => 'Photos from project work and material recovery.',
@@ -799,13 +878,14 @@ function vanregen_page_copy_defaults() {
         'vanregen_contact_heading' => 'Tell us what you are working through.',
         'vanregen_contact_description' => 'Share a few details and the team can follow up about your request.',
         'vanregen_contact_address' => 'Plant Gat No. 182, Baramati Road, Near Palkhi Mahamarg, Patas, Tal. Daund, Dist. Pune, Maharashtra - 412219',
-        'vanregen_contact_emails' => "info@vanregen.in\nranjit@vanregen.in",
-        'vanregen_contact_phones' => "+91 96655 55591\n+91 94231 37475",
+        'vanregen_contact_emails' => "pooja.t@vanregen.in\nshiv.m@vanregen.in",
+        'vanregen_contact_phones' => "+91 72763 99109\n+91 99755 39109",
         'vanregen_contact_privacy_note' => 'Your information is used to respond to this inquiry. Please do not include sensitive personal information.',
     );
 }
 
 function vanregen_page_copy_fields($slug) {
+    $slug = array('request-a-pickup' => 'contact-quote', 'case-studies' => 'projects')[$slug] ?? $slug;
     $fields = array(
         'vanregen_page_summary' => $slug === 'contact-quote'
             ? __('Quote page hero summary', 'vanregen-content')
@@ -1057,6 +1137,10 @@ function vanregen_site_seo_defaults() {
         'twitter_card' => 'summary_large_image',
         'twitter_site' => '',
         'social_profile_urls' => '',
+        'linkedin_url' => '',
+        'youtube_url' => '',
+        'instagram_url' => '',
+        'whatsapp_url' => 'https://wa.me/919975539109',
         'locale' => str_replace('-', '_', get_locale()),
         'default_robots' => 'index',
         'organization_name' => $site_name,
@@ -1082,7 +1166,7 @@ function vanregen_sanitize_site_seo_settings($input) {
     $settings = array();
     foreach ($defaults as $key => $default) {
         $value = isset($input[$key]) && is_scalar($input[$key]) ? wp_unslash($input[$key]) : $default;
-        if (in_array($key, array('default_social_image_url'), true)) {
+        if (in_array($key, array('default_social_image_url', 'linkedin_url', 'youtube_url', 'instagram_url', 'whatsapp_url'), true)) {
             $settings[$key] = esc_url_raw($value);
         } elseif ($key === 'default_description' || $key === 'organization_address' || $key === 'social_profile_urls') {
             $settings[$key] = sanitize_textarea_field($value);
@@ -1105,6 +1189,10 @@ function vanregen_site_seo_fields() {
         'twitter_card' => array('label' => __('Twitter card type', 'vanregen-content'), 'type' => 'select', 'options' => array('summary_large_image' => __('Large image', 'vanregen-content'), 'summary' => __('Summary', 'vanregen-content'))),
         'twitter_site' => array('label' => __('X / Twitter account', 'vanregen-content'), 'type' => 'text', 'description' => __('Use the account handle including @.', 'vanregen-content')),
         'social_profile_urls' => array('label' => __('Social profile URLs', 'vanregen-content'), 'type' => 'textarea', 'description' => __('One public profile URL per line for organization structured data.', 'vanregen-content')),
+        'linkedin_url' => array('label' => __('LinkedIn URL', 'vanregen-content'), 'type' => 'url', 'description' => __('Displayed as a footer social icon.', 'vanregen-content')),
+        'youtube_url' => array('label' => __('YouTube URL', 'vanregen-content'), 'type' => 'url', 'description' => __('Displayed as a footer social icon.', 'vanregen-content')),
+        'instagram_url' => array('label' => __('Instagram URL', 'vanregen-content'), 'type' => 'url', 'description' => __('Displayed as a footer social icon.', 'vanregen-content')),
+        'whatsapp_url' => array('label' => __('WhatsApp URL', 'vanregen-content'), 'type' => 'url', 'description' => __('Use a full wa.me link, including country code.', 'vanregen-content')),
         'locale' => array('label' => __('Content locale', 'vanregen-content'), 'type' => 'text', 'description' => __('Use a locale such as en_IN.', 'vanregen-content')),
         'default_robots' => array('label' => __('Default indexing', 'vanregen-content'), 'type' => 'select', 'options' => array('index' => __('Index pages', 'vanregen-content'), 'noindex' => __('Do not index pages', 'vanregen-content'))),
         'organization_name' => array('label' => __('Organization name', 'vanregen-content'), 'type' => 'text'),
@@ -1403,7 +1491,6 @@ function vanregen_register_page_copy_meta() {
             'vanregen_seo_social_image_url' => 'esc_url_raw',
             'vanregen_seo_social_image_alt' => 'sanitize_text_field',
             'vanregen_seo_robots' => 'vanregen_sanitize_seo_robots',
-            'vanregen_seo_sitemap_exclude' => 'rest_sanitize_boolean',
         ) as $key => $sanitize_callback) {
             register_post_meta($post_type, $key, array(
                 'type' => 'string',
@@ -1414,6 +1501,14 @@ function vanregen_register_page_copy_meta() {
                 'auth_callback' => 'vanregen_can_edit_page_copy_meta',
             ));
         }
+        register_post_meta($post_type, 'vanregen_seo_sitemap_exclude', array(
+            'type' => 'boolean',
+            'single' => true,
+            'show_in_rest' => true,
+            'default' => false,
+            'sanitize_callback' => 'rest_sanitize_boolean',
+            'auth_callback' => 'vanregen_can_edit_page_copy_meta',
+        ));
     }
 
     foreach ($post_types as $post_type) {
@@ -1653,7 +1748,7 @@ function vanregen_migrate_home_hero_copy() {
             'Transforming electronic waste into valuable resources through responsible recycling, secure disposal, and sustainable technology solutions.',
             'Give Your E-Waste a',
             'Second Life.',
-            'Explore Our Solutions',
+            'Explore Our Services',
         ), true)) {
             update_post_meta($front_page_id, $key, $defaults[$key]);
         }
@@ -1751,8 +1846,8 @@ add_action('init', 'vanregen_migrate_hero_media_meta', 21);
 function vanregen_add_page_copy_meta_box($post) {
     add_meta_box(
         'vanregen-page-copy',
-        $post->post_name === 'contact-quote'
-            ? __('Quote Page Content', 'vanregen-content')
+        in_array($post->post_name, array('contact-quote', 'request-a-pickup'), true)
+            ? __('Pickup / Quote Page Content', 'vanregen-content')
             : __('Van Regen Frontend Copy', 'vanregen-content'),
         'vanregen_render_page_copy_meta_box',
         'page',
@@ -1764,15 +1859,13 @@ add_action('add_meta_boxes_page', 'vanregen_add_page_copy_meta_box');
 
 function vanregen_render_page_copy_meta_box($post) {
     wp_nonce_field('vanregen_save_page_copy', 'vanregen_page_copy_nonce');
-    if ($post->post_name === 'contact-quote') {
+    if (in_array($post->post_name, array('contact-quote', 'request-a-pickup'), true)) {
         echo '<p class="description">' . esc_html__('The page title, page content, and hero summary appear on the public quote page. The form heading, description, contact details, and privacy note below map directly to the form. Service and product choices are managed on each Service under Quote Product Options. Form fields and submission behavior are provided by the theme; submissions appear under Website Inquiries.', 'vanregen-content') . '</p>';
         echo '<p><a href="' . esc_url(get_permalink($post)) . '" target="_blank" rel="noopener noreferrer">' . esc_html__('Preview the public quote page', 'vanregen-content') . '</a></p>';
     }
     foreach (vanregen_page_copy_fields($post->post_name) as $key => $label) {
         $value = get_post_meta($post->ID, $key, true);
         $is_video_url = strpos($key, '_hero_video_url') !== false;
-        $is_long_copy = strpos($key, '_body') !== false || strpos($key, '_description') !== false || strpos($key, '_notice') !== false || strpos($key, '_heading') !== false || strpos($key, '_address') !== false || strpos($key, '_emails') !== false || strpos($key, '_phones') !== false;
-        $is_numeric_field = $key === 'vanregen_sustainability_metal_recovery_percent' || $key === 'vanregen_sustainability_co2e_avoided_per_kg';
         $is_numeric_field = $key === 'vanregen_sustainability_processed_kg' || strpos($key, '_percent') !== false || strpos($key, '_per_kg') !== false || strpos($key, '_multiplier') !== false;
         $is_long_copy = strpos($key, '_body') !== false || strpos($key, '_description') !== false || strpos($key, '_notice') !== false || strpos($key, '_heading') !== false || strpos($key, '_address') !== false || strpos($key, '_emails') !== false || strpos($key, '_phones') !== false || strpos($key, '_factor_note') !== false;
         echo '<p><label for="' . esc_attr($key) . '"><strong>' . esc_html($label) . '</strong></label><br>';
@@ -2265,7 +2358,7 @@ function vanregen_save_project_gallery_meta($post_id) {
 add_action('save_post_projects', 'vanregen_save_project_gallery_meta');
 
 function vanregen_add_projects_page_gallery_box($post) {
-    if ($post->post_name !== 'projects') {
+    if (!in_array($post->post_name, array('projects', 'case-studies'), true)) {
         return;
     }
     add_meta_box('vanregen-projects-page-gallery', __('Projects Page Gallery', 'vanregen-content'), 'vanregen_render_projects_page_gallery_box', 'page', 'normal', 'high');
@@ -2289,7 +2382,7 @@ function vanregen_render_projects_page_gallery_box($post) {
 function vanregen_save_projects_page_gallery($post_id) {
     if (defined('DOING_AUTOSAVE') && DOING_AUTOSAVE) return;
     if (!isset($_POST['vanregen_projects_page_gallery_nonce']) || !wp_verify_nonce(sanitize_text_field(wp_unslash($_POST['vanregen_projects_page_gallery_nonce'])), 'vanregen_save_projects_page_gallery')) return;
-    if (!current_user_can('edit_post', $post_id) || get_post_type($post_id) !== 'page' || get_post_field('post_name', $post_id) !== 'projects') return;
+    if (!current_user_can('edit_post', $post_id) || get_post_type($post_id) !== 'page' || !in_array(get_post_field('post_name', $post_id), array('projects', 'case-studies'), true)) return;
     $submitted = isset($_POST['vanregen_projects_gallery']) && is_scalar($_POST['vanregen_projects_gallery'])
         ? wp_unslash($_POST['vanregen_projects_gallery'])
         : '[]';
@@ -2595,17 +2688,29 @@ function vanregen_seed_seo_metadata() {
                 'title' => 'E-Waste Recycling Services | Van Regen',
                 'description' => 'Responsible collection, segregation, dismantling, and recycling for computers, servers, networking equipment, devices, and other electronic waste.',
             ),
-            'data-destruction' => array(
+            'secure-data-destruction' => array(
                 'title' => 'Secure Data Destruction Services | Van Regen',
                 'description' => 'Secure data sanitization and physical destruction for laptops, desktops, servers, hard drives, SSDs, and storage media with documented handling.',
             ),
-            'itad-asset-buyback' => array(
-                'title' => 'ITAD & IT Asset Buyback Services | Van Regen',
-                'description' => 'Professional IT asset disposition and buyback services with asset reconciliation, secure data destruction, refurbishment, and responsible recycling.',
+            'it-asset-disposition' => array(
+                'title' => 'IT Asset Disposition (ITAD) Services | Van Regen',
+                'description' => 'Secure IT asset disposition with asset reconciliation, data destruction, responsible recycling, and documented closure.',
             ),
-            'epr-documentation' => array(
+            'it-asset-buyback' => array(
+                'title' => 'Corporate IT Asset Buyback | Van Regen',
+                'description' => 'Corporate IT asset buyback for eligible computers, laptops, servers, storage and networking equipment.',
+            ),
+            'industrial-scrap-recycling' => array(
+                'title' => 'Industrial Waste & Scrap Recycling | Van Regen',
+                'description' => 'Industrial waste and scrap recycling with material assessment, segregation, controlled collection and authorized channelisation.',
+            ),
+            'epr-compliance' => array(
                 'title' => 'EPR Documentation for E-Waste Compliance | Van Regen',
                 'description' => 'EPR documentation and compliance support for responsible e-waste management, including recycling records, reporting, and regulatory guidance.',
+            ),
+            'rare-earth-recovery' => array(
+                'title' => 'Rare Earth Material Recovery | Van Regen',
+                'description' => 'Responsible identification, segregation and authorized channelisation of rare-earth-bearing electronic components.',
             ),
         ),
         'projects' => array(
@@ -2808,7 +2913,21 @@ function vanregen_projects_page_content() {
 <p><strong>Recycle Responsibly. Recover Resources. Protect the Planet.</strong></p>';
 }
 
+function vanregen_content_write_succeeded($result, $context) {
+    if (is_wp_error($result) || !$result) {
+        $message = is_wp_error($result) ? $result->get_error_message() : 'WordPress returned no post ID.';
+        error_log(sprintf('Van Regen: unable to %s: %s', $context, $message));
+        return false;
+    }
+    return true;
+}
+
 function vanregen_seed_pages() {
+    $version = '2026-12-10-pages-1';
+    if (get_option('vanregen_pages_seed_version') === $version) {
+        return;
+    }
+    $succeeded = true;
     $pages = array(
         'home' => array('Home', 0, '<p>Van Regen helps organizations explore next steps for end-of-life materials, equipment, and industrial assets. Contact the team to discuss requirements for a specific project.</p>'),
         'about-us' => array('About Van Regen', 0, '<p>Company, leadership, and operating details will be added as they are confirmed. Contact the team for current information.</p>'),
@@ -2822,6 +2941,29 @@ function vanregen_seed_pages() {
         'projects' => array('Projects', 0, '<p>Explore project work and case studies published by Van Regen.</p>'),
         'contact' => array('Contact', 0, '<p>Contact Van Regen for general questions, partnerships, or other inquiries.</p>'),
         'contact-quote' => array('Request a Quote', 0, '<p>Request pricing for one or more services. Add each product or asset with its quantity, then include any project details in your message so the team can prepare a useful response.</p>'),
+        'industries' => array('Industries', 0, '<p>Explore ITAD and recycling support by industry. Project scope is tailored to each organization’s operational, compliance and material requirements.</p>'),
+        'industries/it-ites' => array('IT & ITES', 'industries', '<p>Secure IT asset disposition, data sanitisation and responsible e-waste management for IT and IT-enabled services organizations.</p>'),
+        'industries/banking-financial-services' => array('Banking & Financial Services', 'industries', '<p>Controlled IT asset retirement and documented data destruction for financial organizations.</p>'),
+        'industries/manufacturing' => array('Manufacturing', 'industries', '<p>Responsible management of electronic, industrial and scrap materials generated by manufacturing operations.</p>'),
+        'industries/telecom-data-centers' => array('Telecom & Data Centers', 'industries', '<p>Coordinated decommissioning, data sanitisation and recycling support for telecom and data-center environments.</p>'),
+        'industries/healthcare-pharmaceuticals' => array('Healthcare & Pharmaceuticals', 'industries', '<p>Structured disposition of electronic equipment with careful data and operational requirements.</p>'),
+        'industries/education' => array('Education & Institutions', 'industries', '<p>Responsible reuse, recovery and recycling support for institutional IT and electronic equipment.</p>'),
+        'about-us/leadership' => array('Leadership Team', 'about-us', '<p>Leadership profiles will be published after company review and approval.</p>'),
+        'about-us/infrastructure' => array('Infrastructure & Facilities', 'about-us', '<p>Facility, process and infrastructure details will be published after verification by Van Regen.</p>'),
+        'about-us/certifications-compliance' => array('Certifications & Compliance', 'about-us', '<p>Current approvals, registrations and compliance credentials are shown only after verification.</p>'),
+        'sustainability/circular-economy' => array('Circular Economy', 'sustainability', '<p>Keep products, components and materials in productive use through responsible reuse, refurbishment and recovery.</p>'),
+        'sustainability/environmental-impact' => array('Environmental Impact', 'sustainability', '<p>Environmental statements and metrics must be supported by verified project records and an approved methodology.</p>'),
+        'resources' => array('Resources', 0, '<p>Read company updates, practical guidance, project stories and frequently asked questions.</p>'),
+        'case-studies' => array('Projects & Case Studies', 0, '<p>Verified project stories and case studies will be added after client and company approval.</p>'),
+        'news' => array('News', 0, '<p>Official Van Regen announcements and company updates.</p>'),
+        'resources/faqs' => array('FAQs', 'resources', '<p>Answers to common questions about asset disposition, recycling, data destruction and project enquiries.</p>'),
+        'request-a-quote' => array('Request a Quote', 0, '<p>Tell our team about your asset disposal, data destruction, recycling or bulk project requirements.</p>'),
+        'contact-us' => array('Contact Us', 0, '<p>Contact Van Regen to discuss project requirements, partnerships or general enquiries.</p>'),
+        'privacy-policy' => array('Privacy Policy', 0, '<p>This page describes how Van Regen handles information submitted through this website.</p>'),
+        'terms-of-use' => array('Terms of Use', 0, '<p>Terms governing use of the Van Regen website.</p>'),
+        'disclaimer' => array('Disclaimer', 0, '<p>Website information is general and subject to confirmation for each project and service.</p>'),
+        'sitemap' => array('Sitemap', 0, '<p>Browse the main Van Regen website sections.</p>'),
+        'resources/blog' => array('Blogs & Insights', 'resources', '<p>Insights on responsible electronics lifecycle management, IT asset disposition and resource recovery.</p>'),
     );
     $page_ids = array();
 
@@ -2830,7 +2972,9 @@ function vanregen_seed_pages() {
         if ($existing) {
             $page_ids[$path] = (int) $existing->ID;
             if (vanregen_is_seed_placeholder($existing->post_content)) {
-                wp_update_post(array('ID' => $existing->ID, 'post_content' => $details[2]));
+                if (!vanregen_content_write_succeeded(wp_update_post(array('ID' => $existing->ID, 'post_content' => $details[2]), true), 'update seed page ' . $path)) {
+                    $succeeded = false;
+                }
             }
 
             continue;
@@ -2847,8 +2991,10 @@ function vanregen_seed_pages() {
             'post_content' => $details[2],
         ), true);
 
-        if (!is_wp_error($page_id)) {
+        if (vanregen_content_write_succeeded($page_id, 'create seed page ' . $path)) {
             $page_ids[$path] = (int) $page_id;
+        } else {
+            $succeeded = false;
         }
     }
 
@@ -2856,7 +3002,162 @@ function vanregen_seed_pages() {
         update_option('show_on_front', 'page');
         update_option('page_on_front', $page_ids['home']);
     }
+    if ($succeeded) {
+        update_option('vanregen_pages_seed_version', $version, false);
+    }
 }
+
+function vanregen_seed_navigation_items() {
+    $version = '2026-12-10-final-content-kit-navigation';
+    if (get_option('vanregen_navigation_items_seed_version') === $version) {
+        return;
+    }
+    $succeeded = true;
+    $items = array(
+        'primary' => array(
+            'Home' => '/',
+            'Services' => '/services/',
+            'Industries' => '/industries/',
+            'About Us' => '/about-us/',
+            'Sustainability' => '/sustainability/',
+            'Resources' => '/resources/',
+            'Contact' => '/contact/',
+        ),
+        'industries' => array(
+            'IT & ITES' => '/industries/it-ites/',
+            'Banking & Financial Services' => '/industries/banking-financial-services/',
+            'Manufacturing' => '/industries/manufacturing/',
+            'Telecom & Data Centers' => '/industries/telecom-data-centers/',
+            'Healthcare & Pharmaceuticals' => '/industries/healthcare-pharmaceuticals/',
+            'Education & Institutions' => '/industries/education-institutions/',
+        ),
+        'about-us' => array(
+            'Our Story' => '/about-us/our-story/',
+            'Leadership Team' => '/about-us/leadership/',
+            'Compliance & Authorizations' => '/about-us/compliance-and-authorizations/',
+            'Our Process' => '/about-us/our-process/',
+            'Careers' => '/about-us/careers/',
+        ),
+        'sustainability' => array(
+            'Circular Economy' => '/sustainability/circular-economy/',
+            'Environmental Impact' => '/sustainability/environmental-impact/',
+            'Technology Inclusion' => '/sustainability/technology-inclusion/',
+        ),
+        'resources' => array(
+            'Blog & Articles' => '/resources/blog/',
+            'Guides & Whitepapers' => '/resources/guides/',
+            'FAQs' => '/resources/faqs/',
+        ),
+    );
+    foreach ($items as $group => $children) {
+        $order = 0;
+        foreach ($children as $title => $path) {
+            $item_order = $order++;
+            $existing = get_posts(array(
+                'post_type' => 'vr_nav_item',
+                'post_status' => array('publish', 'draft', 'private'),
+                'title' => $title,
+                'posts_per_page' => 1,
+            ));
+            if ($existing) {
+                continue;
+            }
+            $post_id = wp_insert_post(array(
+                'post_type' => 'vr_nav_item',
+                'post_status' => 'publish',
+                'post_title' => $title,
+                'menu_order' => $item_order,
+            ), true);
+            if (vanregen_content_write_succeeded($post_id, 'create navigation item ' . $title)) {
+                update_post_meta($post_id, 'vanregen_nav_group', $group);
+                update_post_meta($post_id, 'vanregen_nav_url', home_url($path));
+            } else {
+                $succeeded = false;
+            }
+        }
+    }
+    if ($succeeded) {
+        update_option('vanregen_navigation_items_seed_version', $version, false);
+    }
+}
+add_action('init', 'vanregen_seed_navigation_items', 19);
+
+function vanregen_remove_duplicate_navigation_items() {
+    $version = '2026-12-10-navigation-item-dedup-v3';
+    if (get_option('vanregen_navigation_item_dedup_version') === $version) {
+        return;
+    }
+    $items = get_posts(array(
+        'post_type' => 'vr_nav_item',
+        'post_status' => array('publish', 'draft', 'private', 'pending', 'future'),
+        'numberposts' => -1,
+        'orderby' => 'ID',
+        'order' => 'ASC',
+    ));
+    $seen = array();
+    foreach ($items as $item) {
+        $group = trim((string) get_post_meta($item->ID, 'vanregen_nav_group', true));
+        $url = untrailingslashit(trim((string) get_post_meta($item->ID, 'vanregen_nav_url', true)));
+        $label = strtolower(trim(wp_strip_all_tags(get_the_title($item))));
+        if ($group === 'industries' && $label === 'education & institutions') {
+            $path = (string) wp_parse_url($url, PHP_URL_PATH);
+            $canonical_path = '/industries/education-institutions';
+            if (substr(rtrim($path, '/'), -strlen($canonical_path)) !== $canonical_path) {
+                wp_trash_post($item->ID);
+                continue;
+            }
+        }
+        $key = $group . '|' . $label;
+        if ($group === '' || $url === '') {
+            continue;
+        }
+        if (isset($seen[$key])) {
+            wp_trash_post($item->ID);
+            continue;
+        }
+        $seen[$key] = $item->ID;
+    }
+    update_option('vanregen_navigation_item_dedup_version', $version, false);
+}
+add_action('init', 'vanregen_remove_duplicate_navigation_items', 20);
+
+function vanregen_deduplicate_content_records() {
+    $version = '2026-12-10-content-dedup-v2';
+    if (get_option('vanregen_content_dedup_version') === $version) {
+        return;
+    }
+
+    foreach (array('page', 'services', 'projects', 'post') as $post_type) {
+        $records = get_posts(array(
+            'post_type' => $post_type,
+            'post_status' => array('publish', 'future', 'draft', 'private', 'pending'),
+            'numberposts' => -1,
+            'orderby' => array('ID' => 'ASC'),
+        ));
+        $kept = array();
+        foreach ($records as $record) {
+            $parent = $post_type === 'page' ? (int) $record->post_parent : 0;
+            $key = strtolower($record->post_name . '|' . $parent);
+            if (!isset($kept[$key])) {
+                $kept[$key] = $record->ID;
+                continue;
+            }
+            $original = get_post($kept[$key]);
+            $duplicate_has_more_content = strlen((string) $record->post_content) > strlen((string) ($original->post_content ?? ''));
+            if ($original->post_status !== 'publish' && $record->post_status === 'publish') {
+                $duplicate_has_more_content = true;
+            }
+            if ($duplicate_has_more_content) {
+                $kept[$key] = $record->ID;
+                wp_update_post(array('ID' => $original->ID, 'post_status' => 'draft'));
+            } else {
+                wp_update_post(array('ID' => $record->ID, 'post_status' => 'draft'));
+            }
+        }
+    }
+    update_option('vanregen_content_dedup_version', $version, false);
+}
+add_action('init', 'vanregen_deduplicate_content_records', 32);
 
 function vanregen_seed_quote_page_admin_title() {
     $quote_page = get_page_by_path('contact-quote', OBJECT, 'page');
@@ -2889,42 +3190,6 @@ function vanregen_sync_quote_page_backend_content() {
     }
 }
 add_action('init', 'vanregen_sync_quote_page_backend_content', 21);
-
-function vanregen_seed_contact_page() {
-    if (get_page_by_path('contact', OBJECT, 'page')) {
-        return;
-    }
-
-    $page_id = wp_insert_post(array(
-        'post_type' => 'page',
-        'post_status' => 'publish',
-        'post_title' => 'Contact',
-        'post_name' => 'contact',
-        'post_content' => '<p>Contact Van Regen for general questions, partnerships, or other inquiries.</p>',
-    ), true);
-
-    if (is_wp_error($page_id) || !$page_id) {
-        $message = is_wp_error($page_id) ? $page_id->get_error_message() : 'WordPress returned no page ID.';
-        error_log(sprintf('Van Regen: unable to create the Contact page: %s', $message));
-    }
-}
-add_action('init', 'vanregen_seed_contact_page', 19);
-
-function vanregen_seed_ewaste_project() {
-    if (get_page_by_path('e-waste-management', OBJECT, 'projects')) {
-        return;
-    }
-
-    wp_insert_post(array(
-        'post_type' => 'projects',
-        'post_status' => 'publish',
-        'post_title' => 'E-Waste Management: Building a Sustainable Future',
-        'post_name' => 'e-waste-management',
-        'post_excerpt' => 'A complete approach to responsible electronics collection, secure data destruction, dismantling, material recovery, and environmentally responsible recycling.',
-        'post_content' => vanregen_projects_page_content(),
-    ), true);
-}
-add_action('init', 'vanregen_seed_ewaste_project', 25);
 
 function vanregen_sync_services_directory_page() {
     $version = '2026-11-22-services-directory-copy-3';
@@ -2991,33 +3256,49 @@ function vanregen_sync_rare_earth_service_seo() {
 add_action('init', 'vanregen_sync_rare_earth_service_seo', 28);
 
 function vanregen_seed_services() {
+    $version = '2026-12-10-services-1';
+    if (get_option('vanregen_services_seed_version') === $version) {
+        return;
+    }
+    $succeeded = true;
     $services = array(
-        'epr-documentation' => array('Extended Producer Responsibility (EPR) Documentation', 'Simplifying EPR compliance through organized registration support, records, certificates, reporting and audit preparation.'),
-        'itad-asset-buyback' => array('IT Asset Disposition & Buyback Solutions', 'Secure assessment, collection, data sanitization, refurbishment, resale and responsible recycling for retired IT assets.'),
-        'data-destruction' => array('Secure Data Destruction & IT Asset Sanitisation', 'Structured data erasure, degaussing, physical destruction, secure handling and documentation for data-bearing equipment.'),
+        'it-asset-disposition' => array('IT Asset Disposition (ITAD)', 'Controlled assessment, collection, inventory reconciliation and final disposition for retired IT infrastructure.'),
+        'it-asset-buyback' => array('Corporate IT Asset Buyback', 'Transparent valuation, refurbishment and resale pathways for eligible corporate IT equipment.'),
+        'secure-data-destruction' => array('Secure Data Destruction', 'Technology-appropriate sanitisation and physical destruction for drives, servers and data-bearing media.'),
         'e-waste-recycling' => array('E-Waste Recycling', 'Responsible collection, segregation, dismantling, material recovery and recycling for obsolete electronic equipment.'),
-        'rare-earth-minerals' => array('Rare Earth Minerals', 'Responsible sourcing, recovery, assessment and recycling support for rare earth-bearing materials and end-of-life equipment.'),
+        'industrial-scrap-recycling' => array('Industrial Waste & Scrap Recycling', 'Project-led handling, segregation and channelisation for eligible industrial waste and recoverable scrap.'),
+        'epr-compliance' => array('EPR Documentation & Compliance Support', 'Organized records, recycling certificates, reporting inputs and documentation support for applicable EPR obligations.'),
+        'rare-earth-recovery' => array('Rare Earth Material Recovery', 'Identification and authorised channelisation of rare-earth-bearing components from end-of-life electronics.'),
     );
 
     foreach ($services as $slug => $details) {
         $existing = get_page_by_path($slug, OBJECT, 'services');
         if ($existing) {
             if (vanregen_is_seed_placeholder($existing->post_content)) {
-                wp_update_post(array(
+                $updated = wp_update_post(array(
                     'ID' => $existing->ID,
                     'post_content' => '<p>' . esc_html($details[1]) . '</p><p>Discuss acceptance criteria and project-specific requirements with the team.</p>',
-                ));
+                ), true);
+                if (!vanregen_content_write_succeeded($updated, 'update seed service ' . $slug)) {
+                    $succeeded = false;
+                }
             }
             continue;
         }
-        wp_insert_post(array(
+        $created = wp_insert_post(array(
             'post_type' => 'services',
             'post_status' => 'publish',
             'post_name' => $slug,
             'post_title' => $details[0],
             'post_excerpt' => $details[1],
             'post_content' => '<p>' . esc_html($details[1]) . '</p><p>Discuss acceptance criteria and project-specific requirements with the team.</p>',
-        ));
+        ), true);
+        if (!vanregen_content_write_succeeded($created, 'create seed service ' . $slug)) {
+            $succeeded = false;
+        }
+    }
+    if ($succeeded) {
+        update_option('vanregen_services_seed_version', $version, false);
     }
 }
 
@@ -3053,7 +3334,7 @@ function vanregen_frontend_service_backend_records() {
             'seo_title' => 'E-Waste Recycling Services | Responsible Electronic Waste Management',
             'seo_description' => 'Responsible e-waste recycling for computers, laptops, servers, circuit boards and electronic equipment through collection, dismantling and material recovery.',
         ),
-        'data-destruction' => array(
+        'secure-data-destruction' => array(
             'title' => 'Secure Data Destruction & IT Asset Sanitisation',
             'excerpt' => 'Structured data erasure, degaussing, physical destruction, secure handling and documentation for data-bearing equipment.',
             'content' => '<h2>Your Data. Your Security. Our Responsibility.</h2>
@@ -3074,8 +3355,8 @@ function vanregen_frontend_service_backend_records() {
             'seo_title' => 'Secure Data Destruction & IT Asset Sanitisation Services',
             'seo_description' => 'Protect sensitive information with secure HDD and SSD sanitisation, data erasure, physical media destruction, asset tracking and documented IT disposal.',
         ),
-        'itad-asset-buyback' => array(
-            'title' => 'IT Asset Disposition & Buyback Solutions',
+        'it-asset-disposition' => array(
+            'title' => 'IT Asset Disposition (ITAD)',
             'excerpt' => 'Secure assessment, collection, data sanitization, refurbishment, resale and responsible recycling for retired IT assets.',
             'content' => '<h2>Maximize Asset Value. Minimize Environmental Impact.</h2>
 <p>Transform obsolete IT equipment into recoverable business value through secure assessment, collection, data sanitization, refurbishment, resale and responsible recycling.</p>
@@ -3092,11 +3373,25 @@ function vanregen_frontend_service_backend_records() {
 <p>Desktop computers, laptops, servers and storage, networking equipment, office IT equipment, hard drives, SSDs, RAM, motherboards and components.</p>
 <h2>Our IT Asset Buyback Process</h2>
 <ol><li>Share the asset inventory</li><li>Asset inspection and evaluation</li><li>Buyback quotation</li><li>Collection and secure handling</li><li>Data sanitization and processing</li><li>Settlement and documentation</li></ol>',
-            'seo_title' => 'IT Asset Disposition & Buyback Services in India',
-            'seo_description' => 'Recover value from obsolete IT equipment through secure ITAD, data destruction, refurbishment, resale, asset reporting and responsible recycling.',
+            'seo_title' => 'IT Asset Disposition Services | Secure ITAD | Van Regen',
+            'seo_description' => 'Secure IT asset disposition with controlled collection, inventory, data destruction, responsible recycling and documented closure.',
         ),
-        'epr-documentation' => array(
-            'title' => 'Extended Producer Responsibility (EPR) Documentation',
+        'it-asset-buyback' => array(
+            'title' => 'Corporate IT Asset Buyback',
+            'excerpt' => 'Transparent valuation, refurbishment and resale pathways for eligible corporate IT equipment.',
+            'content' => '<h2>Recover Value from Retired IT Equipment</h2><p>We assess eligible corporate equipment by condition, specification, age and market potential, then coordinate collection, secure handling, processing and settlement.</p><h2>Buyback Process</h2><ol><li>Share the asset inventory</li><li>Site or remote assessment</li><li>Commercial offer</li><li>Verified collection</li><li>Sanitisation and processing</li><li>Settlement and records</li></ol><p>Final eligibility and value are confirmed after physical inspection and applicable data-security requirements.</p>',
+            'seo_title' => 'Corporate IT Asset Buyback Services | Van Regen',
+            'seo_description' => 'Corporate IT asset buyback for eligible computers, laptops, servers and networking equipment with transparent assessment and secure handling.',
+        ),
+        'industrial-scrap-recycling' => array(
+            'title' => 'Industrial Waste & Scrap Recycling',
+            'excerpt' => 'Project-led handling, segregation and channelisation for eligible industrial waste and recoverable scrap.',
+            'content' => '<h2>Responsible Industrial Material Recovery</h2><p>Discuss industrial waste and scrap requirements with our team. Each project begins with material identification, quantity review, site conditions and acceptance criteria.</p><h2>Project Workflow</h2><ol><li>Material and site assessment</li><li>Scope and acceptance confirmation</li><li>Collection or coordinated dismantling</li><li>Segregation and material recovery</li><li>Authorised channelisation</li><li>Project documentation</li></ol>',
+            'seo_title' => 'Industrial Waste & Scrap Recycling | Van Regen',
+            'seo_description' => 'Project-led industrial waste and scrap recycling with controlled assessment, segregation, recovery and authorized channelisation.',
+        ),
+        'epr-compliance' => array(
+            'title' => 'EPR Documentation & Compliance Support',
             'excerpt' => 'Simplifying EPR compliance through organized registration support, records, certificates, reporting and audit preparation.',
             'content' => '<h2>Simplifying EPR Compliance. Strengthening Environmental Responsibility.</h2>
 <p>Extended Producer Responsibility assigns producers responsibility for environmentally sound management of products after their useful life. We organize documentation and compliance evidence for applicable e-waste EPR requirements.</p>
@@ -3114,6 +3409,13 @@ function vanregen_frontend_service_backend_records() {
             'seo_title' => 'EPR Documentation Services in India | E-Waste Compliance',
             'seo_description' => 'EPR documentation support for registration, recycling certificates, compliance records, target tracking and annual reporting under applicable e-waste requirements.',
         ),
+        'rare-earth-recovery' => array(
+            'title' => 'Rare Earth Material Recovery',
+            'excerpt' => 'Identification and authorised channelisation of rare-earth-bearing components from end-of-life electronics.',
+            'content' => '<h2>Recovering Value from Electronic Components</h2><p>We identify and segregate electronic components that may contain rare-earth-bearing materials, including magnets, drives, motors and other eligible fractions.</p><h2>Recovery Pathway</h2><ol><li>Collection and segregation</li><li>Component identification</li><li>Mechanical separation</li><li>Authorised specialist processing</li><li>Material channelisation and records</li></ol><p>Actual extraction and refining are performed by suitable authorised specialist facilities.</p>',
+            'seo_title' => 'Rare Earth Material Recovery from E-Waste | Van Regen',
+            'seo_description' => 'Responsible identification, segregation and authorised channelisation of rare-earth-bearing electronic components for specialist recovery.',
+        ),
     );
 }
 
@@ -3129,7 +3431,7 @@ function vanregen_service_product_defaults() {
             'Circuit Boards & Components',
             'Eligible Electronic Batteries',
         ),
-        'itad-asset-buyback' => array(
+        'it-asset-disposition' => array(
             'Desktop Computers & Workstations',
             'Laptops & Notebooks',
             'Servers & Enterprise Storage',
@@ -3138,7 +3440,15 @@ function vanregen_service_product_defaults() {
             'Printers, Scanners & Office IT Equipment',
             'IT Components',
         ),
-        'data-destruction' => array(
+        'it-asset-buyback' => array(
+            'Desktop Computers & Workstations',
+            'Laptops & Notebooks',
+            'Servers & Enterprise Storage',
+            'Networking & Telecom Equipment',
+            'Mobile Phones & Tablets',
+            'Printers, Scanners & Office IT Equipment',
+        ),
+        'secure-data-destruction' => array(
             'Hard Disk Drives (HDDs)',
             'Solid-State Drives (SSDs)',
             'Servers & Enterprise Storage Systems',
@@ -3147,7 +3457,14 @@ function vanregen_service_product_defaults() {
             'USB Drives, Memory Cards & Embedded Storage',
             'Magnetic Tapes & Backup Media',
         ),
-        'epr-documentation' => array(
+        'industrial-scrap-recycling' => array(
+            'Ferrous Scrap',
+            'Non-Ferrous Scrap',
+            'Electrical & Mechanical Equipment',
+            'Industrial Cables & Components',
+            'Other Material - Subject to Review',
+        ),
+        'epr-compliance' => array(
             'Producer & Company Details',
             'Product & Electronic-Waste Categories',
             'EPR Registration Documents',
@@ -3155,6 +3472,13 @@ function vanregen_service_product_defaults() {
             'Recycling Certificates',
             'Annual Returns',
             'Supporting Invoices & Agreements',
+        ),
+        'rare-earth-recovery' => array(
+            'Rare-Earth Magnets & Assemblies',
+            'Hard Drives & Motors',
+            'Speakers & Acoustic Components',
+            'Electronic Displays & Components',
+            'Other Rare-Earth-Bearing Fractions',
         ),
     );
 }
@@ -3232,8 +3556,8 @@ function vanregen_migrate_service_product_options() {
 add_action('init', 'vanregen_migrate_service_product_options', 28);
 
 function vanregen_sync_frontend_service_records() {
-    $version = '2026-11-21-frontend-service-sync-1';
-    $provision_version = '2026-11-22-service-record-provision-1';
+    $version = '2026-12-10-section-01-services-1';
+    $provision_version = '2026-12-10-section-01-service-records-1';
     $needs_sync = get_option('vanregen_frontend_service_sync_version') !== $version;
     $needs_provision = get_option('vanregen_service_record_provision_version') !== $provision_version;
     if (!$needs_sync && !$needs_provision) {
@@ -3301,8 +3625,482 @@ function vanregen_sync_frontend_service_records() {
 }
 add_action('init', 'vanregen_sync_frontend_service_records', 26);
 
+function vanregen_retire_legacy_service_records() {
+    $version = 'section-01-service-migration-2026-12-10';
+    if (get_option('vanregen_service_migration_version') === $version) {
+        return;
+    }
+
+    $legacy_service_slugs = array(
+        'data-destruction',
+        'itad-asset-buyback',
+        'epr-documentation',
+        'rare-earth-minerals',
+    );
+    foreach ($legacy_service_slugs as $slug) {
+        $service = get_page_by_path($slug, OBJECT, 'services');
+        if ($service && $service->post_status !== 'draft') {
+            wp_update_post(array('ID' => $service->ID, 'post_status' => 'draft'));
+        }
+    }
+
+    $duplicate_page_slugs = array(
+        'e-waste-recycling',
+        'battery-recycling',
+        'industrial-demolition-dismantling',
+        'port-crane-dismantling',
+        'it-asset-disposition',
+        'it-asset-buyback',
+        'secure-data-destruction',
+        'industrial-scrap-recycling',
+        'epr-compliance',
+        'rare-earth-recovery',
+    );
+    foreach ($duplicate_page_slugs as $slug) {
+        $pages = get_posts(array(
+            'post_type' => 'page',
+            'post_status' => array('publish', 'future', 'private'),
+            'name' => $slug,
+            'numberposts' => -1,
+        ));
+        foreach ($pages as $page) {
+            if ((int) $page->post_parent && get_post_field('post_name', $page->post_parent) === 'services') {
+                wp_update_post(array('ID' => $page->ID, 'post_status' => 'draft'));
+            }
+        }
+    }
+
+    update_option('vanregen_service_migration_version', $version, false);
+    flush_rewrite_rules(false);
+}
+add_action('init', 'vanregen_retire_legacy_service_records', 29);
+
+function vanregen_apply_final_content_kit() {
+    $version = 'final-content-kit-2026-12-10-v4';
+    if (get_option('vanregen_final_content_kit_version') === $version) {
+        return;
+    }
+    $succeeded = true;
+
+    $services = array(
+        'itad-and-asset-buyback' => array(
+            'title' => 'ITAD & Asset Buyback',
+            'excerpt' => 'Asset audit, valuation, reconciliation and compliant disposition.',
+            'seo_title' => 'ITAD & Asset Buyback Services in Pune | Van Regen',
+            'seo_description' => 'Secure, documented IT asset disposition with asset audit, valuation and buyback. Serial-wise records and audit-ready reports from Van Regen, Pune.',
+            'content' => '<h2>ITAD, handled end to end.</h2><p>IT asset disposition is the managed process of removing end-of-life equipment safely, protecting data and recovering value or materials. Van Regen runs the process from collection to the final report.</p><h2>What is included</h2><ul><li>Asset audit and tagging at pickup: make, model, serial number and condition.</li><li>Valuation and condition assessment.</li><li>Data sanitisation or destruction.</li><li>Reconciliation of your asset register against the final disposition report.</li><li>Responsible recycling of items that cannot be reused.</li><li>Disposal documentation.</li></ul><h2>Buyback</h2><p>Share the asset list, receive an assessment and offer, agree terms, then arrange pickup and secure processing. Value depends on age, model, condition, specification, working status and market demand. Equipment too old to resell is still recycled responsibly.</p><p><strong>Equipment handled:</strong> IT devices, non-IT devices, batteries, and industrial and steel waste.</p>',
+        ),
+        'secure-data-destruction' => array(
+            'title' => 'Secure Data Destruction',
+            'excerpt' => 'Software sanitisation, degaussing and physical destruction, with serial-wise records.',
+            'seo_title' => 'Secure Data Destruction & Hard Drive Shredding in Pune | Van Regen',
+            'seo_description' => 'Software sanitisation, degaussing and physical HDD/SSD destruction with serial-wise records. On-site destruction available. Van Regen, Pune.',
+            'content' => '<h2>Data destroyed. Proof delivered.</h2><p>A deleted file is not a destroyed file. Van Regen offers software sanitisation, degaussing and physical destruction, matched to the sensitivity of your data and the condition of the device.</p><h2>Our methods</h2><ul><li><strong>Software sanitisation:</strong> overwrite using agreed tools and standards, including NIST SP 800-88 or DoD 5220.22-M as agreed.</li><li><strong>Degaussing:</strong> for compatible magnetic media.</li><li><strong>Physical destruction:</strong> for faulty, highly sensitive or non-reusable HDD and SSD media.</li><li><strong>On-site destruction:</strong> available at your premises, subject to the agreed scope.</li></ul><h2>Our six-step approach</h2><p>Inventory → Sanitise → Destroy → Evidence → Certify → Reconcile.</p><p>Tracked custody, sealed containers, restricted-access handling and confidentiality arrangements protect data before and during processing.</p>',
+        ),
+        'e-waste-recycling' => array(
+            'title' => 'E-Waste Recycling',
+            'excerpt' => 'Dismantling, segregation and material recovery at our Patas plant.',
+            'seo_title' => 'E-Waste Recycling Company in Pune, Maharashtra | Van Regen',
+            'seo_description' => 'MPCB-authorised e-waste recycling for businesses, with in-house dismantling, material recovery and documentation aligned to India’s E-Waste (Management) Rules, 2022.',
+            'content' => '<h2>E-waste, recycled the responsible way.</h2><p>Van Regen processes end-of-life electronics at its own plant at Patas, Pune, under an MPCB Consent to Operate.</p><h2>What we recycle</h2><p>IT devices, non-IT devices, batteries, and industrial and steel waste.</p><h2>How we handle it</h2><p>Collection and weighment → asset audit → data security → dismantling and segregation → material recovery → authorised downstream treatment → documentation and closure.</p><p>The typical closure target is up to 15 working days, subject to project scope.</p><h2>In-house capability</h2><p>Shredding, magnetic and eddy-current separation, cable stripping and granulation, PCB processing, baling, air and dust extraction, CCTV, controlled storage and a 2,000 LPD effluent treatment plant.</p>',
+        ),
+        'epr-documentation' => array(
+            'title' => 'EPR Documentation',
+            'excerpt' => 'Recycling certificates, disposal records and CPCB EPR portal-aligned support.',
+            'seo_title' => 'EPR Documentation & Recycling Certificates | Van Regen',
+            'seo_description' => 'Recycling certificates, disposal records and CPCB EPR portal-aligned support for producers and bulk consumers. Van Regen, Pune.',
+            'content' => '<h2>The paperwork that proves it happened.</h2><p>Producers and bulk consumers need records, not promises. Van Regen provides recycling certificates, disposal records and support aligned to the CPCB EPR portal, so your compliance team has a clean trail from collection to closure.</p>',
+        ),
+    );
+    $services['rare-earth-minerals'] = array(
+        'title' => 'Rare Earth Minerals',
+        'excerpt' => 'Responsible identification, segregation and channelisation of rare-earth-bearing components.',
+        'seo_title' => 'Rare Earth Minerals Recovery | Van Regen',
+        'seo_description' => 'Responsible identification and channelisation of rare-earth-bearing electronic components from eligible end-of-life equipment.',
+        'content' => '<h2>Recovering value from specialist material streams.</h2><p>Eligible electronic components that may contain rare-earth-bearing materials are identified, segregated and channelled through appropriate specialist recovery pathways.</p><p>Actual extraction and refining are completed by suitable authorised specialist facilities. Scope and acceptance are confirmed for each engagement.</p>',
+    );
+    $service_slugs = array_keys($services);
+    foreach ($services as $slug => $record) {
+        $post = get_page_by_path($slug, OBJECT, 'services');
+        $data = array(
+            'post_type' => 'services',
+            'post_status' => 'publish',
+            'post_name' => $slug,
+            'post_title' => $record['title'],
+            'post_excerpt' => $record['excerpt'],
+            'post_content' => wp_kses_post($record['content']),
+            'menu_order' => array_search($slug, $service_slugs, true),
+        );
+        if ($post) $data['ID'] = $post->ID;
+        $post_id = wp_insert_post($data, true);
+        if (vanregen_content_write_succeeded($post_id, 'apply content kit service ' . $slug)) {
+            update_post_meta($post_id, 'vanregen_seo_title', $record['seo_title']);
+            update_post_meta($post_id, 'vanregen_seo_description', $record['seo_description']);
+            update_post_meta($post_id, 'vanregen_page_summary', $record['excerpt']);
+        } else {
+            $succeeded = false;
+        }
+    }
+    foreach (get_posts(array('post_type' => 'services', 'post_status' => 'publish', 'numberposts' => -1)) as $service) {
+        if ($succeeded && !in_array($service->post_name, $service_slugs, true)) {
+            if (!vanregen_content_write_succeeded(wp_update_post(array('ID' => $service->ID, 'post_status' => 'draft'), true), 'retire legacy service ' . $service->post_name)) {
+                $succeeded = false;
+            }
+        }
+    }
+
+    $pages = array(
+        'services' => array('Services built around asset accountability.', 'Most vendors handle one step. Van Regen handles the whole exit: collection, security, data destruction, recycling and the paperwork at the end.'),
+        'about-us/our-story' => array('Why we exist.', 'Van ReGen Private Limited is an e-waste recycling and IT asset disposition company based at Patas, Daund, Pune. It operates under an MPCB Consent to Operate and runs an 80,000 sq ft facility with approved annual e-waste recycling capacity of 20,000 MT.'),
+        'about-us/leadership' => array('The people behind Van Regen.', 'Van Regen is led by Co-Founder & CEO Ranjit Dattatray Kate and Co-Founder & Director Omkar Dattatray Nimbalkar.'),
+        'about-us/compliance-and-authorizations' => array('Compliance you can verify.', 'MPCB Consent to Operate UAN MPCB-CONSENT-0000293890, granted 05 October 2026 and valid until 31 August 2031. Approved capacities are not volumes processed.'),
+        'about-us/our-process' => array('A process you can follow from start to finish.', 'Enquiry and assessment → Scheduling and pickup → Tagging and inventory → Data destruction → Dismantling and material recovery → Documentation and closure.'),
+        'about-us/careers' => array('Build a career that matters.', 'There are no open roles right now. Send your CV to pooja.t@vanregen.in or shiv.m@vanregen.in for future consideration.'),
+        'sustainability/technology-inclusion' => array('A device finished with you can start something for someone else.', 'Technology inclusion is coming soon. Suitable reusable devices may later be assessed for secure refurbishment and potential donation, subject to device suitability and programme arrangements.'),
+        'resources/guides' => array('Guides & Whitepapers', 'This resource is coming soon while final PDFs and review requirements are completed.'),
+        'industries/education-institutions' => array('Learning continues, even when devices retire.', 'Schools, colleges and universities can arrange secure campus pickups, data destruction and asset value assessment. Technology inclusion is coming soon.'),
+        'request-a-pickup' => array('Tell us what you need to retire.', 'Share a few details and we will reply with a plan and quote within 24 hours.'),
+        'contact' => array('Contact Van Regen.', 'Plant Gat No. 182, Baramati Road, Near Palkhi Mahamarg, Patas, Tal. Daund, Dist. Pune, Maharashtra – 412219.'),
+    );
+    foreach ($pages as $path => $record) {
+        $existing = get_page_by_path($path, OBJECT, 'page');
+        $parent = dirname($path);
+        $parent_id = ($parent !== '.' && $parent !== '') ? (get_page_by_path($parent, OBJECT, 'page')->ID ?? 0) : 0;
+        $data = array(
+            'post_type' => 'page',
+            'post_status' => 'publish',
+            'post_title' => ucwords(str_replace('-', ' ', basename($path))),
+            'post_name' => basename($path),
+            'post_parent' => $parent_id,
+            'post_content' => '<h2>' . esc_html($record[0]) . '</h2><p>' . esc_html($record[1]) . '</p>',
+        );
+        if ($existing) $data['ID'] = $existing->ID;
+        $id = wp_insert_post($data, true);
+        if (vanregen_content_write_succeeded($id, 'apply content kit page ' . $path)) {
+            update_post_meta($id, 'vanregen_page_summary', $record[1]);
+        } else {
+            $succeeded = false;
+        }
+    }
+
+    $home = get_page_by_path('home', OBJECT, 'page');
+    if ($home) {
+        update_post_meta($home->ID, 'vanregen_home_hero_eyebrow', 'Responsible IT asset recovery');
+        update_post_meta($home->ID, 'vanregen_home_hero_heading', 'Not the end.');
+        update_post_meta($home->ID, 'vanregen_home_hero_tagline', 'A new beginning.');
+        update_post_meta($home->ID, 'vanregen_home_hero_summary', 'Van Regen recycles end-of-life electronics and retires IT assets securely, with your data destroyed and every step documented.');
+        update_post_meta($home->ID, 'vanregen_seo_title', 'Van Regen | E-Waste Recycling & ITAD in Pune, Maharashtra');
+        update_post_meta($home->ID, 'vanregen_seo_description', 'Van Regen helps businesses retire IT assets safely. MPCB-authorised e-waste recycling, secure data destruction and a documented trail for every device. Request a pickup today.');
+        update_post_meta($home->ID, 'vanregen_home_intro_heading', 'The safer path from retirement to closure.');
+        update_post_meta($home->ID, 'vanregen_home_intro_body', 'Old laptops, servers, drives, networking equipment and batteries can carry data, occupy space and lose value while they wait. Van Regen provides a controlled route: assess, collect, secure, process and document.');
+        $updated = wp_update_post(array(
+            'ID' => $home->ID,
+            'post_content' => '<h2>Responsible disposal begins with accountability.</h2><p>Every retiring device needs a documented next step. Van Regen brings collection, data security, processing and reporting into one managed programme for businesses and institutions.</p><h2>How it works</h2><ol><li><strong>Tell us what you have.</strong> Share an asset list or approximate quantity and pickup location.</li><li><strong>We collect and weigh.</strong> Assets are tagged, audited and moved under tracked custody.</li><li><strong>We process securely.</strong> Data is sanitised or destroyed before dismantling and material recovery.</li><li><strong>You receive proof.</strong> Project records and serial-wise documentation are provided as agreed.</li></ol><h2>Industries we support</h2><p>IT &amp; ITES, Banking &amp; Financial Services, Manufacturing, Telecom &amp; Data Centers, Healthcare &amp; Pharmaceuticals, and Education &amp; Institutions.</p>',
+        ), true);
+        if (!vanregen_content_write_succeeded($updated, 'apply home content')) {
+            $succeeded = false;
+        }
+    }
+    $contact = get_page_by_path('contact', OBJECT, 'page');
+    $pickup = get_page_by_path('request-a-pickup', OBJECT, 'page');
+    foreach (array_filter(array($contact, $pickup)) as $contact_page) {
+        update_post_meta($contact_page->ID, 'vanregen_contact_address', 'Plant Gat No. 182, Baramati Road, Near Palkhi Mahamarg, Patas, Tal. Daund, Dist. Pune, Maharashtra – 412219');
+        update_post_meta($contact_page->ID, 'vanregen_contact_emails', "pooja.t@vanregen.in\nshiv.m@vanregen.in");
+        update_post_meta($contact_page->ID, 'vanregen_contact_phones', "+91 72763 99109\n+91 99755 39109");
+        update_post_meta($contact_page->ID, 'vanregen_contact_privacy_note', 'Your information is used to respond to this request. Please do not include sensitive personal information.');
+    }
+
+    $content_pages = array(
+        'services' => array(
+            'title' => 'Services',
+            'summary' => 'ITAD, secure data destruction, e-waste recycling and EPR documentation for businesses and institutions.',
+            'content' => '<h2>Services built around asset accountability.</h2><p>Choose one service or a complete retirement programme. Van Regen connects collection, security, data destruction, processing and documentation so your IT, audit and sustainability teams have a clear record.</p><h2>Four core services</h2><ul><li><strong>ITAD &amp; Asset Buyback:</strong> audit, valuation, reconciliation and compliant disposition.</li><li><strong>Secure Data Destruction:</strong> software sanitisation, degaussing and physical destruction with serial-wise records.</li><li><strong>E-Waste Recycling:</strong> controlled dismantling, segregation and material recovery at our Patas facility.</li><li><strong>EPR Documentation:</strong> recycling certificates, disposal records and CPCB EPR portal-aligned support.</li></ul><p>Specialist services may be scoped per engagement, including solar-panel recycling, carbon and Net Zero support, and SEZ/STPI documentation.</p>',
+            'seo_title' => 'E-Waste Recycling & ITAD Services in Pune | Van Regen',
+            'seo_description' => 'Explore Van Regen services: ITAD and asset buyback, secure data destruction, e-waste recycling and EPR documentation for businesses and institutions.',
+        ),
+        'industries' => array(
+            'title' => 'Industries We Serve',
+            'summary' => 'Sector-specific IT asset disposition, secure data destruction and responsible recycling programmes.',
+            'content' => '<h2>Every industry retires technology differently.</h2><p>A bank manages customer records, a hospital manages patient data, and a factory manages mixed equipment at scale. Van Regen adapts the programme to the operating, security and documentation needs of each sector.</p><h2>Industry coverage</h2><ul><li>IT &amp; ITES</li><li>Banking &amp; Financial Services</li><li>Manufacturing</li><li>Telecom &amp; Data Centers</li><li>Healthcare &amp; Pharmaceuticals</li><li>Education &amp; Institutions</li></ul><p>On-site destruction is available for all industries, subject to the agreed project scope. Van Regen is also registered on GeM for eligible public-sector buyers.</p>',
+            'seo_title' => 'Industries We Serve | E-Waste Recycling & ITAD | Van Regen',
+            'seo_description' => 'Explore Van Regen ITAD, data destruction and e-waste recycling programmes for IT, finance, manufacturing, telecom, healthcare and education.',
+        ),
+        'about-us' => array(
+            'title' => 'About Van Regen',
+            'summary' => 'E-waste recycling and IT asset disposition, with secure handling and traceable documentation.',
+            'content' => '<h2>Why we exist.</h2><p>Van Regen Private Limited is an e-waste recycling and IT asset disposition company based at Patas, Daund, Pune. It operates under an MPCB Consent to Operate and runs an 80,000 sq ft facility with approved annual e-waste recycling capacity of 20,000 MT.</p><h2>Mission</h2><p>To help organizations retire technology safely and return materials to the economy responsibly.</p><h2>Vision</h2><p>A future where no data or material is lost to irresponsible disposal.</p><h2>Values</h2><p>Security first · Transparency in every step · Compliance without shortcuts · Respect for people and community.</p>',
+            'seo_title' => 'About Van Regen | E-Waste Recycling & ITAD, Pune',
+            'seo_description' => 'Van Regen Private Limited provides secure IT asset disposition and MPCB-authorised e-waste recycling from its Patas, Pune facility.',
+        ),
+        'sustainability' => array(
+            'title' => 'Sustainability',
+            'summary' => 'Closing the loop on electronics through regulated processing, material recovery and documented outcomes.',
+            'content' => '<h2>Closing the loop on electronics.</h2><p>Electronic waste can carry risks to health, data and the environment when it enters informal channels. Van Regen offers a regulated path: segregate, secure, dismantle, recover and document.</p><h2>Our commitments</h2><ol><li><strong>Recycle responsibly.</strong> Process eligible material at an authorised facility.</li><li><strong>Document every step.</strong> Give clients records they can verify.</li><li><strong>Share the benefit.</strong> Technology inclusion is planned, subject to device suitability and programme arrangements.</li></ol><p>Van Regen publishes processed-volume, recycling and emissions claims only when supported by records, a reporting period and an approved method.</p>',
+            'seo_title' => 'Sustainability & Circular Economy | Van Regen',
+            'seo_description' => 'Learn how Van Regen supports responsible e-waste processing, material recovery, circularity and documented sustainability outcomes.',
+        ),
+        'resources' => array(
+            'title' => 'Resources',
+            'summary' => 'Knowledge for responsible technology retirement, data security and e-waste compliance.',
+            'content' => '<h2>Knowledge for responsible technology retirement.</h2><p>Explore practical guidance for IT, procurement, facilities, sustainability and compliance teams.</p><h2>Resource areas</h2><ul><li><strong>Blog &amp; Articles:</strong> ITAD, data security, e-waste compliance, circular economy and industry guidance.</li><li><strong>Guides &amp; Whitepapers:</strong> coming soon while the final documents complete legal and technical review.</li><li><strong>FAQs:</strong> direct answers about equipment, pickup, proof, data destruction, costs and project timelines.</li></ul>',
+            'seo_title' => 'Resources: E-Waste, ITAD & Data Security Guides | Van Regen',
+            'seo_description' => 'Read Van Regen articles, FAQs and upcoming guides for responsible IT asset disposition, data destruction and e-waste compliance.',
+        ),
+    );
+    foreach ($content_pages as $path => $record) {
+        $page = get_page_by_path($path, OBJECT, 'page');
+        if (!$page) {
+            error_log('Van Regen: content kit page is missing: ' . $path);
+            $succeeded = false;
+            continue;
+        }
+        $updated = wp_update_post(array(
+            'ID' => $page->ID,
+            'post_title' => $record['title'],
+            'post_content' => wp_kses_post($record['content']),
+        ), true);
+        if (!vanregen_content_write_succeeded($updated, 'apply overview content ' . $path)) {
+            $succeeded = false;
+            continue;
+        }
+        update_post_meta($page->ID, 'vanregen_page_summary', $record['summary']);
+        update_post_meta($page->ID, 'vanregen_seo_title', $record['seo_title']);
+        update_post_meta($page->ID, 'vanregen_seo_description', $record['seo_description']);
+    }
+
+    $detail_pages = array(
+        'industries/it-ites' => '<h2>Keep your refresh cycle moving without leaving data behind.</h2><p>IT and ITES organizations replace equipment frequently, and retired devices may still contain client code, credentials, project information or support records. Van Regen structures pickups around refresh calendars, asset registers and client evidence requirements.</p><h2>Common requirements</h2><ul><li>Frequent device refresh cycles across offices and delivery centres.</li><li>Client contracts requiring proof of data destruction.</li><li>Serial-level asset records that can be reconciled after processing.</li><li>Buyback assessment for eligible equipment.</li></ul><h2>How Van Regen responds</h2><p>We coordinate pickup, tag assets by serial number, apply the agreed destruction method and provide records suitable for internal and client review. Security requirements and documentation formats are agreed before work begins.</p>',
+        'industries/banking-financial-services' => '<h2>When the data is sensitive, disposal must be controlled.</h2><p>Banks, NBFCs, insurers and brokers manage confidential customer and transaction information across head offices, branches and data centres. Van Regen provides tracked handling and serial-wise records for the disposition of eligible IT assets.</p><h2>Common requirements</h2><ul><li>Customer or account data on drives and endpoints.</li><li>Internal-audit evidence for asset disposal.</li><li>Complete chain-of-custody and asset reconciliation.</li><li>On-site or witnessed destruction where required by the agreed scope.</li></ul><h2>Control framework</h2><p>Assets are identified and collected under tracked custody. Software sanitisation, degaussing or physical destruction is selected according to media type, sensitivity and project requirements. Completion records connect serial numbers, methods and dates.</p>',
+        'industries/manufacturing' => '<h2>Clear the plant floor and storeroom responsibly.</h2><p>Manufacturing locations accumulate office IT, production-line computers, controllers, UPS units, batteries, cabling and eligible industrial scrap. Van Regen can scope mixed material streams before collection and processing.</p><h2>Common requirements</h2><ul><li>Mixed electronic, battery, cable and industrial material.</li><li>Large-volume clearances during plant upgrades.</li><li>Segregation of hazardous or restricted items.</li><li>Records for environmental and asset-management review.</li></ul><h2>Data still matters</h2><p>Control-system computers may contain proprietary configurations or process information. Where applicable, data destruction is included in the project plan alongside material recovery.</p>',
+        'industries/telecom-data-centers' => '<h2>Retire network and server equipment with confidence.</h2><p>Network upgrades and data-centre migrations release high-value, sensitive equipment on tight schedules. Van Regen supports project planning, inventory, pickup, media destruction, processing and final reporting.</p><h2>Common requirements</h2><ul><li>Servers, storage, switches, routers and network equipment.</li><li>Bulk batteries, power equipment and cabling.</li><li>Planned rack removal or on-site decommissioning.</li><li>Asset-level records and controlled project windows.</li></ul><h2>Project approach</h2><p>Activities are coordinated with your operations team. Equipment is inventoried, storage media is handled to the agreed security requirement, and eligible recoverable material follows an authorised pathway.</p>',
+        'industries/healthcare-pharmaceuticals' => '<h2>Protect patient data. Protect the environment.</h2><p>Hospitals, clinics, laboratories and pharmaceutical companies use equipment that may store personal, clinical, trial or research information. Disposal therefore requires security as well as responsible material handling.</p><h2>Common requirements</h2><ul><li>Patient and trial data on computers, servers and portable storage.</li><li>Smaller, repeated pickups across departments or sites.</li><li>Documentation for internal audit and information-security review.</li><li>Collection of eligible healthcare, laboratory and IT equipment.</li></ul><h2>Van Regen support</h2><p>Projects can combine scheduled collection, agreed data-destruction methods, serial-wise records and recycling of eligible equipment, subject to material review.</p>',
+        'industries/education-institutions' => '<h2>Learning continues, even when devices retire.</h2><p>Schools, colleges and universities manage ageing computer laboratories, staff systems and examination or administrative equipment. Van Regen arranges practical campus clearances with clear records and secure data handling.</p><h2>How we help</h2><ul><li>Coordinated pickup from campuses or institutional sites.</li><li>Data destruction for administrative and examination systems.</li><li>Asset value assessment through buyback.</li><li>Documentation for institutional asset and audit records.</li></ul><p><strong>Technology inclusion:</strong> assessment and potential donation of suitable devices is a coming-soon programme, subject to device suitability and programme arrangements.</p>',
+        'about-us/our-story' => '<h2>Why we exist.</h2><p>Van Regen Private Limited is an e-waste recycling and IT asset disposition company based at Patas, Daund, Pune. It was incorporated on 3 February 2026 and operates under an MPCB Consent to Operate.</p><p>The company was created to give organisations a partner that can combine secure data handling, regulated processing and records that support audit and internal review. The 80,000 sq ft facility has approved annual e-waste recycling capacity of 20,000 MT.</p><h2>Mission</h2><p>Help organisations retire technology safely and return materials to the economy responsibly.</p><h2>Vision</h2><p>A future where no data or material is lost to irresponsible disposal.</p><h2>Values</h2><p>Security first · Transparency in every step · Compliance without shortcuts · Respect for people and community.</p>',
+        'about-us/leadership' => '<h2>The people behind Van Regen.</h2><h3>Ranjit Dattatray Kate — Co-Founder &amp; CEO</h3><p>A civil engineer with an infrastructure execution background through RK Infracon, Ranjit brings an execution-focused approach to Van Regen’s plant and projects. He leads the company’s work to build an accountable service for enterprise e-waste.</p><h3>Omkar Dattatray Nimbalkar — Co-Founder &amp; Director</h3><p>Omkar holds a B.E. in Mechanical Engineering and has experience across industrial financial consulting, government liaison and e-waste recycling. His technical, financial and regulatory exposure informs operational planning and enterprise engagement.</p>',
+        'about-us/compliance-and-authorizations' => '<h2>Compliance you can verify.</h2><p>Trust in responsible recycling comes from current evidence. Supporting documents are available to clients through the appropriate review process.</p><ul><li><strong>MPCB Consent to Operate:</strong> UAN MPCB-CONSENT-0000293890, granted 05 October 2026, valid until 31 August 2031.</li><li><strong>Approved capacities:</strong> 20,000 MT per year e-waste recycling; 1,000 MT per year refurbishment; 1,000 MT per year aluminium and copper cable peeling. These are approved capacities, not volumes processed.</li><li><strong>Company identity:</strong> CIN U38210PN2026PTC251532; GSTIN 27AALCV8512G1Z1.</li></ul><p>Certification, registration and authorisation details are published only when current supporting documents are available for verification.</p>',
+        'about-us/our-process' => '<h2>A process you can follow from start to finish.</h2><ol><li>Enquiry and assessment</li><li>Scheduling and pickup</li><li>Tagging and inventory</li><li>Data destruction</li><li>Dismantling and material recovery</li><li>Documentation and closure</li></ol><p>The typical closure target is up to 15 working days, subject to project scope.</p><h2>Facility capability</h2><p>Shredding · magnetic and eddy-current separation · cable stripping and granulation · PCB processing · baling · air and dust extraction · CCTV · controlled storage · 2,000 LPD effluent treatment plant.</p>',
+        'about-us/careers' => '<h2>Build a career that matters.</h2><p>There are no open roles right now. If you would like to be considered for future operations, technical, sales or compliance opportunities, send your CV to <a href="mailto:pooja.t@vanregen.in">pooja.t@vanregen.in</a> or <a href="mailto:shiv.m@vanregen.in">shiv.m@vanregen.in</a>.</p>',
+        'sustainability/circular-economy' => '<h2>From take-make-dispose to recover-and-renew.</h2><p>Van Regen applies circular principles through sorting, segregation, in-house dismantling and routing residual fractions to authorised downstream treatment. Hazardous items such as batteries are identified first, while plastics, ferrous and non-ferrous metals and circuit boards are separated for eligible recovery pathways.</p><p>Batch-level documentation connects collected assets with the agreed processing outcome.</p>',
+        'sustainability/environmental-impact' => '<h2>What we measure, and how.</h2><p>Van Regen reports impact only when the result can be supported by project records. The plant includes air and dust extraction and a 2,000 LPD effluent treatment plant. Carbon and Net Zero support may be scoped with clients on request.</p><p>We do not publish unsupported claims such as “100% green” or “zero waste.” Processed-volume, recovery and emissions figures require a defined period, source records and a stated method.</p>',
+        'sustainability/technology-inclusion' => '<h2>A device finished with you can start something for someone else.</h2><p>This programme is coming soon. Van Regen plans to assess suitable reusable devices for secure refurbishment and potential donation to government schools, subject to device suitability, data-security requirements and programme arrangements.</p><p>Contact Van Regen to register interest and receive an update when the programme launches.</p>',
+        'resources/guides' => '<h2>Guides &amp; Whitepapers</h2><p>This section is coming soon while the final PDFs, legal and technical review, and open-or-gated download decision are completed.</p><ul><li>The IT Asset Retirement Checklist</li><li>The Data Destruction Guide</li><li>E-Waste Compliance Guide for Indian Businesses</li><li>ITAD Vendor Evaluation Scorecard</li><li>Circular Economy for Corporate IT</li></ul>',
+        'resources/faqs' => '<h2>Frequently asked questions.</h2><h3>What equipment can Van Regen handle?</h3><p>IT devices, non-IT devices, batteries, and industrial and steel waste. Acceptance is confirmed for each engagement.</p><h3>How is data destroyed?</h3><p>Methods can include software sanitisation, degaussing or physical destruction, depending on the media and agreed requirement.</p><h3>Will I receive proof?</h3><p>Yes. Serial-wise sanitisation or destruction records and disposition reporting are provided as agreed.</p><h3>How does pickup work?</h3><p>Share the equipment list and location. We schedule the pickup, tag and weigh eligible equipment and issue a handover record.</p><h3>What does it cost?</h3><p>Cost depends on equipment type, quantity, location and selected services. Eligible working equipment may have buyback value. Pickup is free for quantities of 30 kg and above, subject to confirmation.</p><h3>How long does a project take?</h3><p>The typical closure target is up to 15 working days, subject to project scope.</p>',
+    );
+    foreach ($detail_pages as $path => $content) {
+        $page = get_page_by_path($path, OBJECT, 'page');
+        if (!$page) {
+            error_log('Van Regen: content kit detail page is missing: ' . $path);
+            $succeeded = false;
+            continue;
+        }
+        if (!vanregen_content_write_succeeded(wp_update_post(array('ID' => $page->ID, 'post_content' => wp_kses_post($content)), true), 'apply detail content ' . $path)) {
+            $succeeded = false;
+            continue;
+        }
+        if (trim((string) get_post_meta($page->ID, 'vanregen_page_summary', true)) === '') {
+            update_post_meta($page->ID, 'vanregen_page_summary', trim(wp_strip_all_tags(substr($content, 0, 320))));
+        }
+    }
+
+    $removed_paths = array('resources/news', 'case-studies', 'news', 'blog', 'faqs');
+    foreach ($removed_paths as $path) {
+        $page = get_page_by_path($path, OBJECT, 'page');
+        if ($page && $page->post_status === 'publish'
+            && !vanregen_content_write_succeeded(wp_update_post(array('ID' => $page->ID, 'post_status' => 'draft'), true), 'retire legacy page ' . $path)) {
+            $succeeded = false;
+        }
+    }
+    $approved_navigation = array(
+        'primary' => array('/', '/services/', '/industries/', '/about-us/', '/sustainability/', '/resources/', '/contact/'),
+        'industries' => array('/industries/it-ites/', '/industries/banking-financial-services/', '/industries/manufacturing/', '/industries/telecom-data-centers/', '/industries/healthcare-pharmaceuticals/', '/industries/education-institutions/'),
+        'about-us' => array('/about-us/our-story/', '/about-us/leadership/', '/about-us/compliance-and-authorizations/', '/about-us/our-process/', '/about-us/careers/'),
+        'sustainability' => array('/sustainability/circular-economy/', '/sustainability/environmental-impact/', '/sustainability/technology-inclusion/'),
+        'resources' => array('/resources/blog/', '/resources/guides/', '/resources/faqs/'),
+    );
+    foreach (get_posts(array('post_type' => 'vr_nav_item', 'post_status' => array('publish', 'draft', 'private'), 'numberposts' => -1)) as $nav_item) {
+        $group = (string) get_post_meta($nav_item->ID, 'vanregen_nav_group', true);
+        $path = (string) wp_parse_url((string) get_post_meta($nav_item->ID, 'vanregen_nav_url', true), PHP_URL_PATH);
+        $site_path = trim((string) wp_parse_url(home_url('/'), PHP_URL_PATH), '/');
+        if ($site_path && strpos($path, '/' . $site_path . '/') === 0) {
+            $path = substr($path, strlen($site_path) + 1);
+            $path = '/' . ltrim($path, '/');
+        }
+        if (isset($approved_navigation[$group]) && !in_array($path, $approved_navigation[$group], true)) {
+            if (!vanregen_content_write_succeeded(wp_update_post(array('ID' => $nav_item->ID, 'post_status' => 'draft'), true), 'retire legacy navigation item ' . $nav_item->ID)) {
+                $succeeded = false;
+            }
+        }
+    }
+    if ($succeeded) {
+        update_option('vanregen_final_content_kit_version', $version, false);
+    }
+    flush_rewrite_rules(false);
+}
+add_action('init', 'vanregen_apply_final_content_kit', 31);
+
+function vanregen_repair_resource_page_paths() {
+    $version = '2026-12-10-resource-paths-1';
+    if (get_option('vanregen_resource_paths_version') === $version) {
+        return;
+    }
+
+    $resources = get_page_by_path('resources', OBJECT, 'page');
+    if (!$resources) {
+        return;
+    }
+
+    $succeeded = true;
+    foreach (array('blog', 'faqs') as $slug) {
+        if (get_page_by_path('resources/' . $slug, OBJECT, 'page')) {
+            continue;
+        }
+        $legacy = get_page_by_path($slug, OBJECT, 'page');
+        if (!$legacy) {
+            continue;
+        }
+        $updated = wp_update_post(array(
+            'ID' => $legacy->ID,
+            'post_parent' => $resources->ID,
+            'post_status' => 'publish',
+        ), true);
+        if (is_wp_error($updated) || !$updated) {
+            $message = is_wp_error($updated) ? $updated->get_error_message() : 'WordPress returned no updated page ID.';
+            error_log(sprintf('Van Regen: unable to move resource page "%s": %s', $slug, $message));
+            $succeeded = false;
+        }
+    }
+
+    if ($succeeded) {
+        update_option('vanregen_resource_paths_version', $version, false);
+    }
+}
+// Move existing records before the page seeder creates missing canonical pages.
+add_action('init', 'vanregen_repair_resource_page_paths', 17);
+
+function vanregen_repair_faq_navigation() {
+    $version = '2026-12-10-faq-navigation-1';
+    if (get_option('vanregen_faq_navigation_version') === $version) {
+        return;
+    }
+    $page = get_page_by_path('resources/faqs', OBJECT, 'page');
+    if (!$page || $page->post_status !== 'publish') {
+        return;
+    }
+    $succeeded = true;
+    $items = get_posts(array(
+        'post_type' => 'vr_nav_item',
+        'post_status' => array('publish', 'draft'),
+        'title' => 'FAQs',
+        'numberposts' => -1,
+    ));
+    foreach ($items as $item) {
+        if (get_post_meta($item->ID, 'vanregen_nav_group', true) !== 'resources'
+            || rtrim((string) get_post_meta($item->ID, 'vanregen_nav_url', true), '/') !== rtrim(home_url('/faqs/'), '/')) {
+            continue;
+        }
+        if (!vanregen_content_write_succeeded(wp_update_post(array('ID' => $item->ID, 'post_status' => 'publish'), true), 'restore FAQ navigation')) {
+            $succeeded = false;
+            continue;
+        }
+        update_post_meta($item->ID, 'vanregen_nav_url', home_url('/resources/faqs/'));
+        if (get_post_meta($item->ID, 'vanregen_nav_url', true) !== home_url('/resources/faqs/')) {
+            error_log('Van Regen: unable to update the FAQ navigation URL.');
+            $succeeded = false;
+        }
+    }
+    if ($succeeded) {
+        update_option('vanregen_faq_navigation_version', $version, false);
+    }
+}
+add_action('init', 'vanregen_repair_faq_navigation', 34);
+
+function vanregen_seed_pickup_form_copy() {
+    if (get_option('vanregen_pickup_form_copy_version') === '1') {
+        return;
+    }
+    $page = get_page_by_path('request-a-pickup', OBJECT, 'page');
+    if (!$page) {
+        return;
+    }
+    foreach (array(
+        'vanregen_contact_heading' => 'Tell us what you need to retire.',
+        'vanregen_contact_description' => 'Share a few details and we will reply with a plan and quote within 24 hours.',
+    ) as $key => $value) {
+        if (!metadata_exists('post', $page->ID, $key) && !add_post_meta($page->ID, $key, $value, true)) {
+            error_log('Van Regen: unable to seed pickup form copy: ' . $key);
+            return;
+        }
+    }
+    update_option('vanregen_pickup_form_copy_version', '1', false);
+}
+add_action('init', 'vanregen_seed_pickup_form_copy', 34);
+
+function vanregen_retire_redirected_page_aliases() {
+    $version = '2026-12-10-page-aliases-1';
+    if (get_option('vanregen_page_aliases_version') === $version) {
+        return;
+    }
+    $succeeded = true;
+    foreach (array(
+        'contact-us' => 'contact',
+        'contact-quote' => 'request-a-pickup',
+        'request-a-quote' => 'request-a-pickup',
+        'industries/education' => 'industries/education-institutions',
+        'projects' => 'resources',
+    ) as $legacy_path => $canonical_path) {
+        $legacy = get_page_by_path($legacy_path, OBJECT, 'page');
+        if (!$legacy || $legacy->post_status !== 'publish') {
+            continue;
+        }
+        $canonical = get_page_by_path($canonical_path, OBJECT, 'page');
+        if (!$canonical || $canonical->post_status !== 'publish') {
+            error_log('Van Regen: cannot retire redirected page without its published destination: ' . $canonical_path);
+            $succeeded = false;
+            continue;
+        }
+        if (!vanregen_content_write_succeeded(wp_update_post(array('ID' => $legacy->ID, 'post_status' => 'draft'), true), 'retire redirected page ' . $legacy_path)) {
+            $succeeded = false;
+        }
+    }
+    if ($succeeded) {
+        update_option('vanregen_page_aliases_version', $version, false);
+    }
+}
+add_action('init', 'vanregen_retire_redirected_page_aliases', 35);
+
+function vanregen_restore_canonical_service_videos() {
+    if (get_option('vanregen_canonical_service_videos_version') === '1') {
+        return;
+    }
+
+    $succeeded = true;
+    foreach (array(
+        'itad-asset-buyback' => 'itad-and-asset-buyback',
+        'data-destruction' => 'secure-data-destruction',
+    ) as $legacy_slug => $canonical_slug) {
+        $legacy = get_page_by_path($legacy_slug, OBJECT, 'services');
+        $canonical = get_page_by_path($canonical_slug, OBJECT, 'services');
+        if (!$legacy || !$canonical || $canonical->post_status !== 'publish') {
+            continue;
+        }
+        $video = (string) get_post_meta($legacy->ID, 'vanregen_page_hero_video_url', true);
+        if ($video === '' || metadata_exists('post', $canonical->ID, 'vanregen_page_hero_video_url')
+            || metadata_exists('post', $canonical->ID, 'vanregen_page_hero_image_url')) {
+            continue;
+        }
+        if (!add_post_meta($canonical->ID, 'vanregen_page_hero_video_url', wp_slash($video), true)) {
+            error_log('Van Regen: unable to restore the saved service hero video for ' . $canonical_slug);
+            $succeeded = false;
+        }
+    }
+    if ($succeeded) {
+        update_option('vanregen_canonical_service_videos_version', '1', false);
+    }
+}
+add_action('init', 'vanregen_restore_canonical_service_videos', 36);
+
 function vanregen_refresh_rewrite_rules() {
-    $rewrite_version = '2026-11-service-routes-1';
+    $rewrite_version = '2026-12-10-service-routes-3';
     if (get_option('vanregen_rewrite_version') === $rewrite_version) {
         return;
     }
@@ -3317,9 +4115,274 @@ function vanregen_register_inquiry_route() {
         'permission_callback' => '__return_true',
         'callback' => 'vanregen_create_inquiry',
     ));
+    register_rest_route('vanregen/v1', '/site-content', array(
+        'methods' => WP_REST_Server::READABLE,
+        'permission_callback' => '__return_true',
+        'callback' => 'vanregen_rest_site_content',
+        'args' => array(
+            'page' => array('type' => 'integer', 'default' => 1, 'minimum' => 1),
+            'per_page' => array('type' => 'integer', 'default' => 200, 'minimum' => 1, 'maximum' => 200),
+        ),
+    ));
+    register_rest_route('vanregen/v1', '/site-content/missing', array(
+        'methods' => WP_REST_Server::READABLE,
+        'permission_callback' => function() {
+            return current_user_can('manage_options');
+        },
+        'callback' => 'vanregen_rest_missing_content',
+    ));
 }
 add_action('rest_api_init', 'vanregen_register_inquiry_route');
 add_action('rest_api_init', 'vanregen_register_impact_metrics_meta');
+
+function vanregen_rest_content_status($post) {
+    if ($post->post_status !== 'publish') {
+        return $post->post_status === 'draft' ? 'draft' : 'inactive';
+    }
+    $explicit = sanitize_key((string) get_post_meta($post->ID, 'vanregen_content_status', true));
+    if (in_array($explicit, array('draft', 'content_required', 'review_required', 'inactive'), true)) {
+        return $explicit;
+    }
+    $content = trim(wp_strip_all_tags($post->post_content));
+    return $content === '' ? 'content_required' : 'published';
+}
+
+function vanregen_rest_media_data($attachment_id) {
+    $attachment_id = absint($attachment_id);
+    if (!$attachment_id) {
+        return null;
+    }
+    $url = wp_get_attachment_url($attachment_id);
+    return $url ? array(
+        'id' => $attachment_id,
+        'url' => esc_url_raw($url),
+        'alt_text' => (string) get_post_meta($attachment_id, '_wp_attachment_image_alt', true),
+    ) : null;
+}
+
+function vanregen_rest_serialize_post($post) {
+    $robots = (string) get_post_meta($post->ID, 'vanregen_seo_robots', true);
+    if ($robots === '') {
+        $settings = vanregen_get_site_seo_settings();
+        $robots = $settings['default_robots'];
+    }
+    $seo = array(
+        'seo_title' => (string) get_post_meta($post->ID, 'vanregen_seo_title', true),
+        'meta_description' => (string) get_post_meta($post->ID, 'vanregen_seo_description', true),
+        'canonical_url' => (string) get_post_meta($post->ID, 'vanregen_seo_canonical_url', true),
+        'focus_keyword' => (string) get_post_meta($post->ID, 'vanregen_seo_focus_keyword', true),
+        'og_title' => (string) get_post_meta($post->ID, 'vanregen_seo_social_title', true),
+        'og_description' => (string) get_post_meta($post->ID, 'vanregen_seo_social_description', true),
+        'og_image' => (string) get_post_meta($post->ID, 'vanregen_seo_social_image_url', true),
+        'robots_index' => strpos($robots, 'noindex') === false,
+        'robots_follow' => strpos($robots, 'nofollow') === false,
+    );
+    if ($seo['canonical_url'] === '') {
+        $seo['canonical_url'] = get_permalink($post);
+    }
+    $featured = vanregen_rest_media_data(get_post_thumbnail_id($post));
+    $gallery = array_merge(
+        vanregen_sanitize_project_gallery(get_post_meta($post->ID, 'vanregen_project_gallery', true)),
+        vanregen_sanitize_project_gallery(get_post_meta($post->ID, 'vanregen_projects_gallery', true)),
+        array_column(vanregen_sanitize_hero_gallery(get_post_meta($post->ID, 'vanregen_hero_gallery', true)), 'url')
+    );
+    return array(
+        'id' => (int) $post->ID,
+        'post_type' => $post->post_type,
+        'title' => wp_specialchars_decode(wp_strip_all_tags(get_the_title($post)), ENT_QUOTES),
+        'slug' => $post->post_name,
+        'url' => get_permalink($post),
+        'status' => vanregen_rest_content_status($post),
+        'publication_status' => $post->post_status,
+        'excerpt' => $post->post_excerpt ? wp_strip_all_tags($post->post_excerpt) : null,
+        'hero' => array(
+            'heading' => (string) get_post_meta($post->ID, 'vanregen_page_hero_heading', true) ?: null,
+            'description' => (string) get_post_meta($post->ID, 'vanregen_page_summary', true) ?: null,
+            'media_url' => (string) (get_post_meta($post->ID, 'vanregen_page_hero_image_url', true) ?: get_post_meta($post->ID, 'vanregen_page_hero_video_url', true)) ?: null,
+        ),
+        'sections' => array(
+            array(
+                'section_type' => 'content',
+                'sort_order' => 1,
+                'body' => apply_filters('the_content', $post->post_content),
+            ),
+        ),
+        'featured_image' => $featured,
+        'gallery' => array_values(array_unique($gallery)),
+        'related' => array(
+            'services' => array_values(array_filter(array_map('absint', (array) get_post_meta($post->ID, 'vanregen_related_service_ids', true)))),
+            'industries' => array_values(array_filter(array_map('absint', (array) get_post_meta($post->ID, 'vanregen_related_industry_ids', true)))),
+        ),
+        'seo' => $seo,
+        'published_at' => get_post_time(DATE_ATOM, true, $post),
+        'updated_at' => get_post_modified_time(DATE_ATOM, true, $post),
+        'sort_order' => (int) $post->menu_order,
+    );
+}
+
+function vanregen_rest_navigation_export() {
+    $navigation = function_exists('vanregen_primary_navigation') && function_exists('vanregen_frontend_page_urls')
+        ? vanregen_primary_navigation(vanregen_frontend_page_urls())
+        : array();
+    $items = array();
+    $position = 0;
+    foreach ($navigation as $parent) {
+        $position++;
+        $items[] = array(
+            'id' => (string) $parent['id'],
+            'parent_id' => null,
+            'label' => wp_specialchars_decode(wp_strip_all_tags($parent['title']), ENT_QUOTES),
+            'slug' => trim((string) wp_parse_url($parent['url'], PHP_URL_PATH), '/'),
+            'url' => $parent['url'],
+            'menu_group' => 'header',
+            'sort_order' => $position,
+            'is_active' => true,
+            'open_in_new_tab' => ($parent['target'] ?? '') === '_blank',
+        );
+        foreach (($parent['children'] ?? array()) as $child_position => $child) {
+            $items[] = array(
+                'id' => (string) $child['id'],
+                'parent_id' => (string) $parent['id'],
+                'label' => wp_specialchars_decode(wp_strip_all_tags($child['title']), ENT_QUOTES),
+                'slug' => trim((string) wp_parse_url($child['url'], PHP_URL_PATH), '/'),
+                'url' => $child['url'],
+                'menu_group' => 'header',
+                'sort_order' => $child_position + 1,
+                'is_active' => true,
+                'open_in_new_tab' => ($child['target'] ?? '') === '_blank',
+            );
+        }
+    }
+    return $items;
+}
+
+function vanregen_get_frontend_copy() {
+    $home_id = (int) get_option('page_on_front');
+    $keys = array(
+        'companyName' => 'global_company_name',
+        'brandName' => 'global_brand_name',
+        'brandTagline' => 'global_brand_tagline',
+        'toplineDescriptor' => 'global_topline_descriptor',
+        'toplineCta' => 'global_topline_cta',
+        'footerStatement' => 'global_footer_statement',
+        'footerCta' => 'global_footer_cta',
+        'footerCredit' => 'global_footer_credit',
+        'footerCtaEyebrow' => 'home_cta_eyebrow',
+        'footerCtaHeading' => 'home_cta_heading',
+        'footerCtaButton' => 'home_cta_button',
+    );
+    $copy = array();
+    foreach ($keys as $key => $meta_key) {
+        if ($home_id && metadata_exists('post', $home_id, 'vanregen_' . $meta_key)) {
+            $copy[$key] = (string) get_post_meta($home_id, 'vanregen_' . $meta_key, true);
+        }
+    }
+    return $copy;
+}
+
+function vanregen_legal_navigation() {
+    $items = array();
+    foreach (array('privacy-policy', 'terms-of-use', 'disclaimer', 'sitemap') as $slug) {
+        $post = get_page_by_path($slug, OBJECT, 'page');
+        if ($post && $post->post_status === 'publish') {
+            $items[] = array(
+                'id' => $post->ID,
+                'title' => wp_specialchars_decode(get_the_title($post), ENT_QUOTES),
+                'url' => get_permalink($post),
+            );
+        }
+    }
+    return $items;
+}
+
+function vanregen_rest_site_content(WP_REST_Request $request) {
+    $settings = vanregen_get_site_seo_settings();
+    $home = get_post((int) get_option('page_on_front')) ?: get_page_by_path('home', OBJECT, 'page');
+    $contact = get_page_by_path('contact', OBJECT, 'page') ?: get_page_by_path('contact-us', OBJECT, 'page');
+    $page = (int) ($request->get_param('page') ?? 1);
+    $per_page = (int) ($request->get_param('per_page') ?? 200);
+    $query = new WP_Query(array(
+        'post_type' => array('page', 'services', 'projects', 'post'),
+        'post_status' => 'publish',
+        'posts_per_page' => $per_page,
+        'paged' => $page,
+        'orderby' => array('menu_order' => 'ASC', 'date' => 'DESC', 'ID' => 'DESC'),
+    ));
+    if ($page > max(1, (int) $query->max_num_pages)) {
+        return new WP_Error('rest_post_invalid_page_number', __('The requested content page does not exist.', 'vanregen-content'), array('status' => 400));
+    }
+    $response = rest_ensure_response(array(
+        'site' => array(
+            'name' => $settings['site_name'],
+            'legal_name' => $settings['organization_legal_name'],
+            'tagline' => $home ? ((string) get_post_meta($home->ID, 'vanregen_global_brand_tagline', true) ?: 'Not the End. A New Beginning.') : null,
+            'base_url' => home_url('/'),
+            'copy' => vanregen_get_frontend_copy(),
+            'legal_navigation' => vanregen_legal_navigation(),
+            'logo' => function_exists('vanregen_brand_logo') ? vanregen_brand_logo() : null,
+            'contact' => array(
+                'address' => $settings['organization_address'] ?: null,
+                'email' => $settings['organization_email'] ?: null,
+                'phone' => $settings['organization_phone'] ?: null,
+                'emails' => array_values(array_unique(array_filter(array_map('sanitize_email', array_merge(
+                    array($settings['organization_email']),
+                    $contact ? preg_split('/\r\n|\r|\n/', (string) get_post_meta($contact->ID, 'vanregen_contact_emails', true)) : array()
+                ))))),
+                'phones' => array_values(array_unique(array_filter(array_map('trim', array_merge(
+                    array((string) $settings['organization_phone']),
+                    $contact ? preg_split('/\r\n|\r|\n/', (string) get_post_meta($contact->ID, 'vanregen_contact_phones', true)) : array()
+                ))))),
+                'privacy_notice' => $contact ? ((string) get_post_meta($contact->ID, 'vanregen_contact_privacy_note', true) ?: null) : null,
+            ),
+            'social' => array_values(array_filter(array(
+                'linkedin' => $settings['linkedin_url'] ?? '',
+                'youtube' => $settings['youtube_url'] ?? '',
+                'instagram' => $settings['instagram_url'] ?? '',
+                'whatsapp' => $settings['whatsapp_url'] ?? '',
+            ))),
+        ),
+        'navigation' => vanregen_rest_navigation_export(),
+        'pages' => array_map('vanregen_rest_serialize_post', $query->posts),
+        'pagination' => array(
+            'page' => $page,
+            'per_page' => $per_page,
+            'total' => (int) $query->found_posts,
+            'total_pages' => (int) $query->max_num_pages,
+        ),
+    ));
+    $response->header('X-WP-Total', (int) $query->found_posts);
+    $response->header('X-WP-TotalPages', (int) $query->max_num_pages);
+    return $response;
+}
+
+function vanregen_rest_missing_content() {
+    $report = array();
+    $posts = get_posts(array(
+        'post_type' => array('page', 'services', 'projects', 'post'),
+        'post_status' => array('publish', 'draft', 'pending', 'private', 'future'),
+        'numberposts' => -1,
+    ));
+    foreach ($posts as $post) {
+        $issues = array();
+        $title = trim((string) get_post_meta($post->ID, 'vanregen_seo_title', true));
+        $description = trim((string) get_post_meta($post->ID, 'vanregen_seo_description', true));
+        if (trim(wp_strip_all_tags($post->post_content)) === '') $issues[] = 'content_required';
+        if ($title === '') $issues[] = 'seo_title_required';
+        if ($description === '') $issues[] = 'meta_description_required';
+        $status = vanregen_rest_content_status($post);
+        if ($status !== 'published') $issues[] = $status;
+        if (!$issues) continue;
+        $report[] = array(
+            'id' => (int) $post->ID,
+            'post_type' => $post->post_type,
+            'title' => get_the_title($post),
+            'url' => get_permalink($post),
+            'status' => $status,
+            'issues' => array_values(array_unique($issues)),
+        );
+    }
+    return rest_ensure_response(array('generated_at' => gmdate(DATE_ATOM), 'items' => $report));
+}
 
 function vanregen_register_impact_metrics_meta() {
     register_rest_field('page', 'vanregen_impact_metrics', array(
@@ -3361,6 +4424,11 @@ function vanregen_create_inquiry(WP_REST_Request $request) {
     $email = sanitize_email($data['email'] ?? '');
     $phone = sanitize_text_field($data['phone'] ?? '');
     $message = sanitize_textarea_field($data['message'] ?? '');
+    $pickup_city = sanitize_text_field($data['city'] ?? '');
+    $pickup_address = sanitize_textarea_field($data['pickupAddress'] ?? '');
+    $pickup_industry = sanitize_text_field($data['industry'] ?? '');
+    $preferred_pickup_date = sanitize_text_field($data['preferredPickupDate'] ?? '');
+    $data_destruction = sanitize_text_field($data['dataDestruction'] ?? '');
     $consent = !empty($data['consent']);
     $request_type = sanitize_key($data['request_type'] ?? '');
     if ($request_type === '') {
@@ -3368,6 +4436,22 @@ function vanregen_create_inquiry(WP_REST_Request $request) {
     }
     if (!in_array($request_type, array('contact', 'quote'), true)) {
         return new WP_Error('invalid_inquiry_type', __('Please submit the form again.', 'vanregen-content'), array('status' => 422));
+    }
+
+    $is_pickup = $request_type === 'quote' && (
+        array_key_exists('city', $data) || array_key_exists('pickupAddress', $data)
+        || array_key_exists('industry', $data) || array_key_exists('dataDestruction', $data)
+        || array_key_exists('preferredPickupDate', $data)
+    );
+    if ($is_pickup && (!$pickup_city || !$pickup_address || !$pickup_industry
+        || !in_array($data_destruction, array('Yes', 'No', 'Not sure'), true))) {
+        return new WP_Error('invalid_pickup', __('Complete the pickup city, address, industry and data destruction selection.', 'vanregen-content'), array('status' => 422));
+    }
+    if ($preferred_pickup_date !== '') {
+        $date = DateTimeImmutable::createFromFormat('!Y-m-d', $preferred_pickup_date);
+        if (!$date || $date->format('Y-m-d') !== $preferred_pickup_date) {
+            return new WP_Error('invalid_pickup_date', __('Choose a valid preferred pickup date.', 'vanregen-content'), array('status' => 422));
+        }
     }
 
     if (!$name || !$company || !$email || !is_email($email) || !$phone || !$message || !$consent) {
@@ -3508,13 +4592,18 @@ function vanregen_create_inquiry(WP_REST_Request $request) {
         $inquiry_details = sprintf($inquiry_details, $context_service);
     }
     $record_content = sprintf(
-        "Name: %s\nCompany: %s\nEmail: %s\nPhone: %s\nInquiry type: %s\n%sConsent: yes\n\nMessage:\n%s",
+        "Name: %s\nCompany: %s\nEmail: %s\nPhone: %s\nInquiry type: %s\n%sCity: %s\nPickup address: %s\nIndustry: %s\nPreferred pickup date: %s\nData destruction needed: %s\nConsent: yes\n\nMessage:\n%s",
         $name,
         $company,
         $email,
         $phone,
         ucfirst($request_type),
         $inquiry_details,
+        $pickup_city,
+        $pickup_address,
+        $pickup_industry,
+        $preferred_pickup_date,
+        $data_destruction,
         $message
     );
     $request_summary = array();
@@ -3528,7 +4617,7 @@ function vanregen_create_inquiry(WP_REST_Request $request) {
     if (!$request_summary && $context_service !== '') {
         $request_summary[] = $context_service;
     }
-    $inquiry_id = wp_insert_post(array(
+    $inquiry_id = wp_insert_post(wp_slash(array(
         'post_type' => 'vanregen_inquiry',
         'post_status' => 'private',
         'post_title' => sprintf(
@@ -3538,9 +4627,9 @@ function vanregen_create_inquiry(WP_REST_Request $request) {
             $submitted_at
         ),
         'post_content' => $record_content,
-    ), true);
+    )), true);
 
-    if (is_wp_error($inquiry_id)) {
+    if (!vanregen_content_write_succeeded($inquiry_id, 'save website inquiry')) {
         delete_transient($rate_key);
         return new WP_Error('save_failed', __('Your inquiry could not be saved. Please try again.', 'vanregen-content'), array('status' => 500));
     }
@@ -3569,12 +4658,21 @@ function vanregen_create_inquiry(WP_REST_Request $request) {
     }
 
     update_post_meta($inquiry_id, 'vanregen_inquiry_type', $request_type);
-    update_post_meta($inquiry_id, 'vanregen_inquiry_name', $name);
-    update_post_meta($inquiry_id, 'vanregen_inquiry_company', $company);
-    update_post_meta($inquiry_id, 'vanregen_inquiry_email', $email);
-    update_post_meta($inquiry_id, 'vanregen_inquiry_phone', $phone);
-    update_post_meta($inquiry_id, 'vanregen_inquiry_context_service', $context_service);
-    update_post_meta($inquiry_id, 'vanregen_inquiry_request_summary', implode('; ', $request_summary));
+    foreach (array(
+        'vanregen_inquiry_city' => $pickup_city,
+        'vanregen_inquiry_pickup_address' => $pickup_address,
+        'vanregen_inquiry_industry' => $pickup_industry,
+        'vanregen_inquiry_pickup_date' => $preferred_pickup_date,
+        'vanregen_inquiry_data_destruction' => $data_destruction,
+        'vanregen_inquiry_name' => $name,
+        'vanregen_inquiry_company' => $company,
+        'vanregen_inquiry_email' => $email,
+        'vanregen_inquiry_phone' => $phone,
+        'vanregen_inquiry_context_service' => $context_service,
+        'vanregen_inquiry_request_summary' => implode('; ', $request_summary),
+    ) as $meta_key => $value) {
+        update_post_meta($inquiry_id, $meta_key, wp_slash($value));
+    }
 
     $smtp_settings = vanregen_get_smtp_settings();
     $recipient = $request_type === 'quote' ? 'info@vanregen.in' : $smtp_settings['notification_email'];

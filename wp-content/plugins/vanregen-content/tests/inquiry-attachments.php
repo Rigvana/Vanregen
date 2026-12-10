@@ -64,17 +64,80 @@ $settings_filter = function () {
     );
 };
 $sent_mail = null;
+$created_inquiries = array();
+$rate_keys = array();
+$capture_inquiry = function ($id, $post) use (&$created_inquiries) {
+    if ($post->post_type === 'vanregen_inquiry') {
+        $created_inquiries[] = $id;
+    }
+};
 $mail_filter = function ($result, $mail) use (&$sent_mail) {
     $sent_mail = $mail;
     return true;
 };
 add_filter('pre_option_vanregen_smtp_settings', $settings_filter);
 add_filter('pre_wp_mail', $mail_filter, 10, 2);
+add_action('wp_insert_post', $capture_inquiry, 10, 2);
 $path = tempnam(sys_get_temp_dir(), 'vanregen-test-');
 if ($path === false) {
     throw new RuntimeException('Could not create a temporary attachment.');
 }
 try {
+    $submit = function ($payload) use (&$rate_keys) {
+        $_SERVER['REMOTE_ADDR'] = 'vanregen-test-' . wp_generate_uuid4();
+        $rate_keys[] = 'vanregen_inquiry_' . hash_hmac('sha256', $_SERVER['REMOTE_ADDR'], wp_salt('auth'));
+        $request = new WP_REST_Request('POST', '/vanregen/v1/inquiries');
+        $request->set_header('Content-Type', 'application/json');
+        $request->set_body(wp_json_encode($payload));
+        return vanregen_create_inquiry($request);
+    };
+    $pickup = array_merge($quote, array(
+        'city' => 'Pune',
+        'pickupAddress' => 'Test building, C:\assets',
+        'industry' => 'Other',
+        'dataDestruction' => 'Not sure',
+        'preferredPickupDate' => '2026-12-20',
+    ));
+    $incomplete = $pickup;
+    $incomplete['city'] = '';
+    assert_inquiry_error($submit($incomplete), 'invalid_pickup');
+    $invalid_date = $pickup;
+    $invalid_date['preferredPickupDate'] = '2026-02-31';
+    assert_inquiry_error($submit($invalid_date), 'invalid_pickup_date');
+
+    $result = $submit($pickup);
+    $id = end($created_inquiries);
+    if (is_wp_error($result) || $result->get_status() !== 201 || !$id
+        || get_post_meta($id, 'vanregen_inquiry_pickup_address', true) !== $pickup['pickupAddress']
+        || strpos(get_post($id)->post_content, $pickup['pickupAddress']) === false
+        || strpos($sent_mail['message'], $pickup['pickupAddress']) === false
+        || strpos($sent_mail['message'], 'Preferred pickup date: 2026-12-20') === false) {
+        throw new RuntimeException('Pickup details were not preserved in storage and notification.');
+    }
+    $legacy = $quote;
+    $legacy['message'] = 'Retire C:\assets\archive and the quoted "backup" device.';
+    $result = $submit($legacy);
+    $id = end($created_inquiries);
+    if (is_wp_error($result) || $result->get_status() !== 201
+        || strpos(get_post($id)->post_content, $legacy['message']) === false) {
+        throw new RuntimeException('Legacy quotes must remain accepted without losing backslashes.');
+    }
+    $contact = $quote;
+    $contact['request_type'] = 'contact';
+    $result = $submit($contact);
+    if (is_wp_error($result) || $result->get_status() !== 201 || $sent_mail['to'] !== 'test@example.test') {
+        throw new RuntimeException('Contact inquiry routing changed unexpectedly.');
+    }
+    $fake_id = end($created_inquiries);
+    $updated = wp_update_post(array('ID' => $fake_id, 'post_content' => "Name: Test\nCompany: \nEmail: test@example.test\n"), true);
+    if (is_wp_error($updated)) {
+        throw new RuntimeException('Could not prepare inquiry parsing test.');
+    }
+    delete_post_meta($fake_id, 'vanregen_inquiry_company');
+    if (vanregen_inquiry_admin_field($fake_id, 'vanregen_inquiry_company', 'Company') !== ''
+        || vanregen_inquiry_admin_field($fake_id, 'vanregen_inquiry_email', 'Email') !== 'test@example.test') {
+        throw new RuntimeException('An empty inquiry field must not consume the next line.');
+    }
     if (file_put_contents($path, '%PDF-1.4 test') === false) {
         throw new RuntimeException('Could not write the temporary attachment.');
     }
@@ -86,8 +149,17 @@ try {
     }
 } finally {
     unlink($path);
+    foreach (array_unique($created_inquiries) as $id) {
+        if (!wp_delete_post($id, true)) {
+            throw new RuntimeException('Could not clean up test inquiry ' . $id);
+        }
+    }
+    foreach ($rate_keys as $key) {
+        delete_transient($key);
+    }
+    remove_action('wp_insert_post', $capture_inquiry, 10);
     remove_filter('pre_wp_mail', $mail_filter, 10);
     remove_filter('pre_option_vanregen_smtp_settings', $settings_filter);
 }
 
-echo "Inquiry attachment validation passed.\n";
+echo "Inquiry storage, pickup validation, notification routing and attachment tests passed (mail intercepted).\n";

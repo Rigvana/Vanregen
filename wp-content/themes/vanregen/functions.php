@@ -36,6 +36,45 @@ function vanregen_brand_logo() {
     );
 }
 
+function vanregen_guideline_page_urls() {
+    return array(
+        'home' => home_url('/'),
+        'services' => home_url('/services/'),
+        'itad-and-asset-buyback' => home_url('/services/itad-and-asset-buyback/'),
+        'secure-data-destruction' => home_url('/services/secure-data-destruction/'),
+        'e-waste-recycling' => home_url('/services/e-waste-recycling/'),
+        'epr-documentation' => home_url('/services/epr-documentation/'),
+        'rare-earth-minerals' => home_url('/services/rare-earth-minerals/'),
+        'industries' => home_url('/industries/'),
+        'it-ites' => home_url('/industries/it-ites/'),
+        'banking-financial-services' => home_url('/industries/banking-financial-services/'),
+        'manufacturing' => home_url('/industries/manufacturing/'),
+        'telecom-data-centers' => home_url('/industries/telecom-data-centers/'),
+        'healthcare-pharmaceuticals' => home_url('/industries/healthcare-pharmaceuticals/'),
+        'education' => home_url('/industries/education-institutions/'),
+        'about-us' => home_url('/about-us/'),
+        'leadership' => home_url('/about-us/leadership/'),
+        'our-story' => home_url('/about-us/our-story/'),
+        'compliance-and-authorizations' => home_url('/about-us/compliance-and-authorizations/'),
+        'our-process' => home_url('/about-us/our-process/'),
+        'careers' => home_url('/about-us/careers/'),
+        'sustainability' => home_url('/sustainability/'),
+        'circular-economy' => home_url('/sustainability/circular-economy/'),
+        'environmental-impact' => home_url('/sustainability/environmental-impact/'),
+        'technology-inclusion' => home_url('/sustainability/technology-inclusion/'),
+        'resources' => home_url('/resources/'),
+        'blog' => home_url('/resources/blog/'),
+        'guides' => home_url('/resources/guides/'),
+        'faqs' => home_url('/resources/faqs/'),
+        'contact' => home_url('/contact/'),
+        'contact-quote' => home_url('/request-a-pickup/'),
+        'privacy-policy' => home_url('/privacy-policy/'),
+        'terms-of-use' => home_url('/terms-of-use/'),
+        'disclaimer' => home_url('/disclaimer/'),
+        'sitemap' => home_url('/sitemap/'),
+    );
+}
+
 function vanregen_seo_current_post() {
     $post = get_queried_object();
     return $post instanceof WP_Post ? $post : null;
@@ -64,10 +103,12 @@ function vanregen_seo_page_title($post) {
     }
     $service_titles = array(
         'e-waste-recycling' => 'E-Waste Recycling Company in India | Van Regen',
-        'data-destruction' => 'Secure Data Destruction & IT Sanitisation | Van Regen',
-        'itad-asset-buyback' => 'IT Asset Disposition & Buyback Services | Van Regen',
-        'epr-documentation' => 'EPR Documentation Services in India | Van Regen',
-        'rare-earth-minerals' => 'Rare Earth Material Recovery from E-Waste | Van Regen',
+        'secure-data-destruction' => 'Secure Data Destruction | Van Regen',
+        'it-asset-disposition' => 'IT Asset Disposition (ITAD) | Van Regen',
+        'it-asset-buyback' => 'Corporate IT Asset Buyback | Van Regen',
+        'industrial-scrap-recycling' => 'Industrial Waste & Scrap Recycling | Van Regen',
+        'epr-compliance' => 'EPR Documentation & Compliance Support | Van Regen',
+        'rare-earth-recovery' => 'Rare Earth Material Recovery | Van Regen',
     );
     if ($post->post_type === 'services' && isset($service_titles[$post->post_name])) {
         return $service_titles[$post->post_name];
@@ -91,10 +132,12 @@ function vanregen_seo_description($post) {
     if ($post && $description === '') {
         $service_descriptions = array(
             'e-waste-recycling' => 'Responsible electronic waste recycling in India for corporate computers, laptops, servers and IT equipment through secure collection and material recovery.',
-            'data-destruction' => 'Secure data destruction and IT asset sanitisation for HDDs, SSDs, servers and storage media, with controlled handling and documentation.',
-            'itad-asset-buyback' => 'Secure IT asset disposition services for corporate equipment, including data destruction, refurbishment, resale, buyback and responsible recycling.',
-            'epr-documentation' => 'EPR documentation services for e-waste compliance, registration, recycling certificates, reporting records and audit preparation in India.',
-            'rare-earth-minerals' => 'Responsible identification and channelisation of rare-earth-bearing electronic components for specialist recovery and circular manufacturing.',
+            'secure-data-destruction' => 'Secure data destruction and IT asset sanitisation for HDDs, SSDs, servers and storage media, with controlled handling and documentation.',
+            'it-asset-disposition' => 'Secure IT asset disposition with assessment, collection, data sanitisation, responsible recycling and documented closure.',
+            'it-asset-buyback' => 'Corporate IT asset valuation and buyback for eligible equipment, with secure handling, refurbishment and responsible downstream processing.',
+            'industrial-scrap-recycling' => 'Project-led industrial waste and scrap recycling with assessment, segregation, recovery and authorised channelisation.',
+            'epr-compliance' => 'EPR documentation services for e-waste compliance, registration, recycling certificates, reporting records and audit preparation in India.',
+            'rare-earth-recovery' => 'Responsible identification and channelisation of rare-earth-bearing electronic components for specialist recovery and circular manufacturing.',
         );
         if ($post->post_type === 'services' && isset($service_descriptions[$post->post_name])) {
             $description = $service_descriptions[$post->post_name];
@@ -212,8 +255,29 @@ add_action('template_redirect', 'vanregen_render_robots_file', 0);
 
 function vanregen_service_detail_slugs() {
     // Keep in sync with servicePageSlugs in src/App.tsx.
-    return array('e-waste-recycling', 'battery-recycling', 'industrial-demolition-dismantling', 'port-crane-dismantling', 'rare-earth-minerals');
+    return array(
+        'itad-and-asset-buyback',
+        'secure-data-destruction',
+        'e-waste-recycling',
+        'epr-documentation',
+        'rare-earth-minerals',
+    );
 }
+
+function vanregen_blog_post_permalink($url, $post, $leavename = false) {
+    if ($post->post_type !== 'post' || wp_force_plain_post_permalink($post)) {
+        return $url;
+    }
+    return home_url('/resources/blog/' . ($leavename ? '%postname%' : $post->post_name) . '/');
+}
+add_filter('post_link', 'vanregen_blog_post_permalink', 10, 3);
+
+function vanregen_register_blog_rewrites() {
+    add_rewrite_rule('^resources/blog/([^/]+)/?$', 'index.php?name=$matches[1]', 'top');
+    add_rewrite_rule('^blog/([^/]+)/?$', 'index.php?name=$matches[1]', 'top');
+    add_rewrite_rule('^case-studies/([^/]+)/?$', 'index.php?post_type=projects&name=$matches[1]', 'top');
+}
+add_action('init', 'vanregen_register_blog_rewrites', 5);
 
 function vanregen_seo_post_is_indexable($post) {
     $directive = (string) get_post_meta($post->ID, 'vanregen_seo_robots', true);
@@ -490,15 +554,7 @@ function vanregen_render_seo_metadata() {
                 'name' => get_the_title($post),
                 'description' => $description,
                 'url' => $url,
-                'serviceType' => $post->post_name === 'e-waste-recycling'
-                    ? 'Electronic waste recycling and material recovery'
-                    : ($post->post_name === 'data-destruction'
-                        ? 'Secure data destruction and IT asset sanitisation'
-                        : ($post->post_name === 'itad-asset-buyback'
-                            ? 'IT asset disposition and buyback'
-                            : ($post->post_name === 'epr-documentation'
-                                ? 'Extended Producer Responsibility documentation'
-                                : get_the_title($post)))),
+                'serviceType' => get_the_title($post),
                 'provider' => array('@id' => home_url('/#organization')),
                 'areaServed' => $area_served,
             );
@@ -534,36 +590,7 @@ function vanregen_service_url($slug) {
 }
 
 function vanregen_frontend_page_urls() {
-    static $page_urls = null;
-    if ($page_urls !== null) {
-        return $page_urls;
-    }
-    $page_paths = array(
-        'home' => 'home',
-        'about' => 'about-us',
-        'services' => 'services',
-        'e-waste-recycling' => 'services/e-waste-recycling',
-        'data-destruction' => 'services/data-destruction',
-        'itad-asset-buyback' => 'services/itad-asset-buyback',
-        'epr-documentation' => 'services/epr-documentation',
-        'sustainability' => 'sustainability',
-        'social-impact' => 'social-impact',
-        'rare-earth-minerals' => 'services/rare-earth-minerals',
-        'projects' => 'projects',
-        'contact' => 'contact',
-        'contact-quote' => 'contact-quote',
-    );
-    $page_urls = array();
-    foreach ($page_paths as $key => $path) {
-        if ($key === 'home') {
-            $page_urls[$key] = home_url('/');
-        } elseif (in_array($key, array('e-waste-recycling', 'data-destruction', 'itad-asset-buyback', 'epr-documentation', 'rare-earth-minerals'), true)) {
-            $page_urls[$key] = vanregen_service_url($key);
-        } else {
-            $page_urls[$key] = vanregen_page_url($path);
-        }
-    }
-    return $page_urls;
+    return vanregen_guideline_page_urls();
 }
 
 function vanregen_current_frontend_slug() {
@@ -574,8 +601,69 @@ function vanregen_current_frontend_slug() {
     if ($post && $post->post_type === 'page' && function_exists('vanregen_page_key')) {
         return vanregen_page_key($post);
     }
-    return $post ? $post->post_name : 'home';
+    $slug = $post ? $post->post_name : 'home';
+    return array(
+        'contact-us' => 'contact',
+        'request-a-quote' => 'contact-quote',
+        'request-a-pickup' => 'contact-quote',
+    )[$slug] ?? $slug;
 }
+
+function vanregen_guideline_redirects() {
+    $request_path = trim(wp_parse_url(add_query_arg(array()), PHP_URL_PATH) ?: '/', '/');
+    $home_path = trim(wp_parse_url(home_url('/'), PHP_URL_PATH) ?: '/', '/');
+    $path = $home_path !== '' && ($request_path === $home_path || strpos($request_path, $home_path . '/') === 0)
+        ? trim(substr($request_path, strlen($home_path)), '/')
+        : $request_path;
+    $redirects = array(
+        'capabilities/e-waste-recycling' => '/services/e-waste-recycling/',
+        'capabilities/data-destruction' => '/services/secure-data-destruction/',
+        'capabilities/itad-asset-buyback' => '/services/itad-and-asset-buyback/',
+        'capabilities/epr-documentation' => '/services/epr-documentation/',
+        'capabilities/rare-earth-minerals' => '/services/rare-earth-minerals/',
+        'services/data-destruction' => '/services/secure-data-destruction/',
+        'services/itad-asset-buyback' => '/services/itad-and-asset-buyback/',
+        'services/it-asset-disposition' => '/services/itad-and-asset-buyback/',
+        'services/it-asset-buyback' => '/services/itad-and-asset-buyback/',
+        'services/epr-compliance' => '/services/epr-documentation/',
+        'services/rare-earth-recovery' => '/services/rare-earth-minerals/',
+        'services/industrial-scrap-recycling' => '/services/',
+        'contact-us' => '/contact/',
+        'contact-quote' => '/request-a-pickup/',
+        'request-a-quote' => '/request-a-pickup/',
+        'projects' => '/resources/',
+        'case-studies' => '/resources/',
+        'blog' => '/resources/blog/',
+        'faqs' => '/resources/faqs/',
+        'industries/education' => '/industries/education-institutions/',
+    );
+    if (isset($redirects[$path])) {
+        wp_safe_redirect(home_url($redirects[$path]), 301);
+        exit;
+    }
+}
+add_action('template_redirect', 'vanregen_guideline_redirects', 1);
+
+function vanregen_guideline_service_permalink($url, $post) {
+    if ($post->post_type === 'projects') {
+        return home_url('/case-studies/' . $post->post_name . '/');
+    }
+    if ($post->post_type !== 'services') {
+        return $url;
+    }
+    $paths = array(
+        'itad-and-asset-buyback' => '/services/itad-and-asset-buyback/',
+        'secure-data-destruction' => '/services/secure-data-destruction/',
+        'e-waste-recycling' => '/services/e-waste-recycling/',
+        'epr-documentation' => '/services/epr-documentation/',
+        'itad-asset-buyback' => '/services/itad-and-asset-buyback/',
+        'data-destruction' => '/services/secure-data-destruction/',
+        'epr-compliance' => '/services/epr-documentation/',
+        'rare-earth-minerals' => '/services/rare-earth-minerals/',
+    );
+    return isset($paths[$post->post_name]) ? home_url($paths[$post->post_name]) : $url;
+}
+add_filter('post_type_link', 'vanregen_guideline_service_permalink', 10, 2);
 
 function vanregen_menu_tree($items, $parent = 0, $page_urls = array()) {
     $tree = array();
@@ -599,6 +687,98 @@ function vanregen_menu_tree($items, $parent = 0, $page_urls = array()) {
 }
 
 function vanregen_primary_navigation($page_urls) {
+    $urls = vanregen_guideline_page_urls();
+    $backend_dropdowns = array();
+    $navigation_items = get_posts(array(
+        'post_type' => 'vr_nav_item',
+        'post_status' => 'publish',
+        'numberposts' => -1,
+        'orderby' => array('menu_order' => 'ASC', 'title' => 'ASC'),
+    ));
+    foreach ($navigation_items as $item) {
+        $group = (string) get_post_meta($item->ID, 'vanregen_nav_group', true);
+        $url = (string) get_post_meta($item->ID, 'vanregen_nav_url', true);
+        if ($group === '' || $url === '') {
+            continue;
+        }
+        $candidate = array(
+            'id' => (int) $item->ID,
+            'title' => get_the_title($item),
+            'url' => esc_url_raw($url),
+        );
+        $normalized_url = strtolower(rtrim($candidate['url'], '/'));
+        $normalized_title = strtolower(trim(wp_strip_all_tags($candidate['title'])));
+        $already_added = !empty(array_filter(
+            $backend_dropdowns[$group] ?? array(),
+            function($existing) use ($normalized_url, $normalized_title) {
+                return strtolower(rtrim($existing['url'], '/')) === $normalized_url
+                    || strtolower(trim(wp_strip_all_tags($existing['title']))) === $normalized_title;
+            }
+        ));
+        if (!$already_added) {
+            $backend_dropdowns[$group][] = $candidate;
+        }
+    }
+    $services = get_posts(array(
+        'post_type' => 'services',
+        'post_status' => 'publish',
+        'numberposts' => -1,
+        'orderby' => array('menu_order' => 'ASC', 'title' => 'ASC'),
+    ));
+    $service_dropdown = array();
+    $service_urls = array();
+    foreach ($services as $service) {
+        $service_url = rtrim(get_permalink($service), '/');
+        if (isset($service_urls[strtolower($service_url)])) {
+            continue;
+        }
+        $service_urls[strtolower($service_url)] = true;
+        $service_dropdown[] = array(
+            'id' => (int) $service->ID,
+            'title' => get_the_title($service),
+            'url' => $service_url . '/',
+        );
+    }
+    $dropdown_by_url_path = array(
+        '/services/' => 'services',
+        '/industries/' => 'industries',
+        '/about-us/' => 'about-us',
+        '/sustainability/' => 'sustainability',
+        '/resources/' => 'resources',
+    );
+    $guideline_navigation = array();
+    $site_path = rtrim((string) wp_parse_url(home_url('/'), PHP_URL_PATH), '/');
+    foreach ($backend_dropdowns['primary'] ?? array() as $primary_item) {
+        $path = wp_parse_url($primary_item['url'], PHP_URL_PATH);
+        $path = (string) $path;
+        if ($site_path !== '' && strpos($path, $site_path . '/') === 0) {
+            $path = substr($path, strlen($site_path));
+        }
+        $path = rtrim($path, '/') . '/';
+        $dropdown_key = $dropdown_by_url_path[$path] ?? '';
+        $children = $dropdown_key === 'services'
+            ? $service_dropdown
+            : ($dropdown_key !== '' ? ($backend_dropdowns[$dropdown_key] ?? array()) : array());
+        $guideline_navigation[] = $primary_item + array('children' => $children);
+    }
+
+    if (!$guideline_navigation) {
+        $guideline_navigation = array(
+            array('id' => 'home', 'title' => 'Home', 'url' => $urls['home'], 'children' => array()),
+            array('id' => 'services', 'title' => 'Services', 'url' => $urls['services'], 'children' => $service_dropdown),
+            array('id' => 'industries', 'title' => 'Industries', 'url' => $urls['industries'], 'children' => $backend_dropdowns['industries'] ?? array()),
+            array('id' => 'about-us', 'title' => 'About Us', 'url' => $urls['about-us'], 'children' => $backend_dropdowns['about-us'] ?? array()),
+            array('id' => 'sustainability', 'title' => 'Sustainability', 'url' => $urls['sustainability'], 'children' => $backend_dropdowns['sustainability'] ?? array()),
+            array('id' => 'resources', 'title' => 'Resources', 'url' => $urls['resources'], 'children' => $backend_dropdowns['resources'] ?? array()),
+        );
+    }
+
+    return $guideline_navigation;
+
+    if (!has_nav_menu('primary')) {
+        return $guideline_navigation;
+    }
+
     if (has_nav_menu('primary')) {
         $locations = get_nav_menu_locations();
         $items = wp_get_nav_menu_items($locations['primary']);
@@ -650,45 +830,9 @@ function vanregen_primary_navigation($page_urls) {
             break;
         }
         unset($item);
-        return $tree;
+        return $tree ?: $guideline_navigation;
     }
-
-    $service_links = array();
-    $services = get_posts(array('post_type' => 'services', 'post_status' => 'publish', 'numberposts' => -1));
-    foreach ($services as $service) {
-        $service_links[] = array(
-            'id' => (int) $service->ID,
-            'title' => get_the_title($service),
-            'url' => get_permalink($service),
-            'target' => '',
-            'children' => array(),
-        );
-    }
-    $links = array(
-        'services' => 'services',
-        'about' => 'about-us',
-        'projects' => 'projects',
-        'sustainability' => 'sustainability',
-        'social-impact' => 'social-impact',
-        'social-impact' => 'social-impact',
-        'contact' => 'contact',
-    );
-    $navigation = array();
-    $core_pages = function_exists('vanregen_core_page_ids') ? vanregen_core_page_ids() : array();
-    foreach ($links as $key => $path) {
-        $page = !empty($core_pages[$path]) ? get_post($core_pages[$path]) : get_page_by_path($path, OBJECT, 'page');
-        if (!$page || $page->post_status !== 'publish') {
-            continue;
-        }
-        $navigation[] = array(
-            'id' => $key,
-            'title' => get_the_title($page),
-            'url' => $page_urls[$key],
-            'target' => '',
-            'children' => $key === 'services' ? $service_links : array(),
-        );
-    }
-    return $navigation;
+    return $guideline_navigation;
 }
 
 function vanregen_render_fallback_navigation($items) {
@@ -742,6 +886,13 @@ function vanregen_enqueue_assets() {
     wp_script_add_data('vanregen-app', 'type', 'module');
 
     $page_urls = vanregen_frontend_page_urls();
+    $seo_settings = function_exists('vanregen_get_site_seo_settings') ? vanregen_get_site_seo_settings() : array();
+    $social_urls = array_values(array_filter(array_map('esc_url_raw', array(
+        $seo_settings['linkedin_url'] ?? '',
+        $seo_settings['youtube_url'] ?? '',
+        $seo_settings['instagram_url'] ?? '',
+        $seo_settings['whatsapp_url'] ?? '',
+    ))));
 
     $front_page_id = (int) get_option('page_on_front');
     $site_copy_keys = array(
@@ -757,6 +908,9 @@ function vanregen_enqueue_assets() {
     $site_copy = array();
     foreach ($site_copy_keys as $config_key => $meta_key) {
         $site_copy[$config_key] = $front_page_id ? (string) get_post_meta($front_page_id, $meta_key, true) : '';
+    }
+    if (function_exists('vanregen_get_frontend_copy')) {
+        $site_copy = vanregen_get_frontend_copy();
     }
 
     $page_slug = vanregen_current_frontend_slug();
@@ -784,7 +938,9 @@ function vanregen_enqueue_assets() {
         'logoUrl' => esc_url_raw(vanregen_brand_logo()['url']),
         'heroMedia' => $hero_media,
         'siteCopy' => $site_copy,
+        'legalNavigation' => function_exists('vanregen_legal_navigation') ? vanregen_legal_navigation() : array(),
         'pageUrls' => $page_urls,
+        'socialUrls' => $social_urls,
         'navigation' => vanregen_primary_navigation($page_urls),
     ));
 }
