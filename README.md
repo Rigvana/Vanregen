@@ -54,7 +54,7 @@ The development server reads the same route-specific configuration as the live W
 - Contact and pickup pages correct the legacy address spelling "Plant Gat" to "Plant Gate" in saved page text and form details without changing saved footer content.
 - Footer address, primary phone and primary email follow the shared content API's contact settings.
 - Global brand, top-bar labels, footer statement, closing call-to-action and credit use the Home page's frontend-copy fields. Explicitly cleared optional fields stay blank.
-- The header has no top-bar call-to-action or corresponding frontend-copy setting. Contact and pickup links are omitted from header navigation, including dropdowns; footer links remain unchanged. A one-time migration also unpublishes existing primary Contact links without deleting the Contact page.
+- The header has no top-bar call-to-action or corresponding frontend-copy setting. It includes a Contact link while pickup links remain omitted; footer links remain unchanged. A one-time migration unpublishes older primary Contact entries without deleting the Contact page.
 - Home hero buttons, trust text, introduction, service directory and published-project section use their existing editor fields. The Services overview heading also follows its editor field; page-copy fields no longer replace explicitly blank saved text with template defaults.
 - Footer contacts include all configured phone numbers and emails, without hardcoded secondary contacts. WhatsApp follows the configured social URL; removing social links removes their footer entries.
 - Footer company/resources links follow managed navigation, including renamed labels and new-tab settings. Legal links appear only when their WordPress pages are published.

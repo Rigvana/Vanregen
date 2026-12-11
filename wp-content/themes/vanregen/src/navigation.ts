@@ -73,6 +73,15 @@ export function withoutHeaderContactLinks<T extends { url: string; children?: T[
   }));
 }
 
+export function headerNavigation<T extends { url: string; children?: T[] }>(
+  items: T[],
+  homeUrl: string,
+  contactUrls: string[],
+  contactItem: T,
+): T[] {
+  return [...withoutHeaderContactLinks(items, homeUrl, contactUrls), contactItem];
+}
+
 export function deduplicateNavigation<T extends { title?: string; url?: string }>(
   items: T[],
   homeUrl: string,

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { deduplicateNavigation, resolvePageUrl, withoutHeaderContactLinks } from '../src/navigation.ts';
+import { deduplicateNavigation, headerNavigation, resolvePageUrl, withoutHeaderContactLinks } from '../src/navigation.ts';
 
 test('legacy service links resolve to canonical service routes', () => {
   for (const [slug, path] of [
@@ -63,4 +63,18 @@ test('header hides contact and pickup routes including nested and legacy links w
   assert.equal(items[2].children.length, 2);
   const plain = [{ url: `${base}?page_id=12` }, { url: `${base}?page_id=34` }];
   assert.deepEqual(withoutHeaderContactLinks(plain, base, [`${base}?page_id=12`]), [plain[1]]);
+});
+
+test('header adds one canonical Contact link even when managed links are missing or duplicated', () => {
+  const base = 'https://example.test/VanRegen/';
+  const contact = { id: 'header-contact', title: 'Contact', url: `${base}contact/` };
+  const urls = [contact.url, `${base}request-a-pickup/`];
+  for (const items of [
+    [{ id: 'home', title: 'Home', url: base }],
+    [{ id: 'legacy', title: 'Contact us', url: `${base}contact-us/` }, { id: 'pickup', title: 'Pickup', url: urls[1] }],
+  ]) {
+    const result = headerNavigation(items, base, urls, contact);
+    assert.deepEqual(result.filter((item) => item.title === 'Contact'), [contact]);
+    assert.equal(result.some((item) => item.title === 'Pickup'), false);
+  }
 });

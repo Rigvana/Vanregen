@@ -308,7 +308,9 @@ $header_items = array(
     )),
 );
 $filtered_header = vanregen_header_navigation($header_items, array('contact' => home_url('/contact/'), 'contact-quote' => home_url('/request-a-pickup/')));
-expect(count($filtered_header) === 1 && count($filtered_header[0]['children']) === 1 && $filtered_header[0]['children'][0]['title'] === 'External', 'fallback header removes contact routes without removing external links');
+expect(count($filtered_header) === 2 && count($filtered_header[0]['children']) === 1 && $filtered_header[0]['children'][0]['title'] === 'External', 'fallback header removes legacy contact and pickup routes without removing external links');
+expect($filtered_header[1]['title'] === 'Contact' && $filtered_header[1]['url'] === home_url('/contact/'), 'fallback header adds one canonical Contact link');
+expect(count(vanregen_header_navigation(array(), array('contact' => home_url('/contact/')))) === 1, 'fallback header adds Contact when managed navigation is empty');
 expect(count($header_items) === 3 && count($header_items[2]['children']) === 2, 'filtering the header must not change the original navigation');
 
 $GLOBALS['default_robots'] = 'index';

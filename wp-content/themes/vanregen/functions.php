@@ -835,7 +835,7 @@ function vanregen_primary_navigation($page_urls) {
     return $guideline_navigation;
 }
 
-function vanregen_header_navigation($items, $page_urls) {
+function vanregen_filter_header_contact_navigation($items, $page_urls) {
     $home = home_url('/');
     $targets = array_filter(array(
         $page_urls['contact'] ?? '',
@@ -865,12 +865,21 @@ function vanregen_header_navigation($items, $page_urls) {
         }
         if (!$is_contact) {
             if (!empty($item['children'])) {
-                $item['children'] = vanregen_header_navigation($item['children'], $page_urls);
+                $item['children'] = vanregen_filter_header_contact_navigation($item['children'], $page_urls);
             }
             $filtered[] = $item;
         }
     }
     return $filtered;
+}
+
+function vanregen_header_navigation($items, $page_urls) {
+    $items = vanregen_filter_header_contact_navigation($items, $page_urls);
+    $items[] = array(
+        'title' => __('Contact', 'vanregen'),
+        'url' => $page_urls['contact'] ?? home_url('/contact/'),
+    );
+    return $items;
 }
 
 function vanregen_render_fallback_navigation($items) {

@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import defaultLogo from '../assets/images/van-regen-logo.webp';
-import { deduplicateNavigation, resolvePageUrl, withoutHeaderContactLinks } from './navigation';
+import { deduplicateNavigation, headerNavigation, resolvePageUrl } from './navigation';
 import { configuredCopy, contactFormAddress, contactValues } from './content';
 import {
   ArrowRight,
@@ -2190,7 +2190,9 @@ function App() {
       && link.search === homeLink.search
       && link.hash === homeLink.hash;
   };
-  const headerNavigationItems = withoutHeaderContactLinks(navigationItems, homeLink.href, [pageUrl('contact'), pageUrl('contact-quote')]);
+  const headerNavigationItems = headerNavigation(navigationItems, homeLink.href, [pageUrl('contact'), pageUrl('contact-quote')], {
+    id: 'header-contact', title: 'Contact', url: pageUrl('contact'),
+  });
   const navigationPage = (item: NavigationItem, pageSlug: string) => (
     new URL(item.url, homeLink.href).pathname.replace(/\/+$/, '') === new URL(pageUrl(pageSlug), homeLink.href).pathname.replace(/\/+$/, '')
   );
