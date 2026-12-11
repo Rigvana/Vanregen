@@ -1,0 +1,7 @@
+body.wp-admin,
+body.login,
+body.wp-admin :is(h1, h2, h3, h4, h5, h6, p, li, label, a, button, input, select, textarea):not(.dashicons):not(.ab-icon):not(.code),
+body.login :is(h1, h2, h3, h4, h5, h6, p, label, a, button, input, select, textarea):not(.dashicons):not(.ab-icon),
+body.wp-admin :is(.wp-menu-name, .components-base-control, .components-panel__body, .components-text) {
+  font-family: 'Poppins', sans-serif !important;
+}

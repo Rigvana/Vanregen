@@ -54,6 +54,24 @@ function vanregen_content_admin_bar_branding() {
 add_action('admin_head', 'vanregen_content_admin_bar_branding');
 add_action('wp_head', 'vanregen_content_admin_bar_branding');
 
+function vanregen_enqueue_admin_font() {
+    wp_enqueue_style(
+        'vanregen-admin-font',
+        'https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700;800&display=swap',
+        array(),
+        null
+    );
+    $style_path = plugin_dir_path(__FILE__) . 'assets/admin-font.css';
+    wp_enqueue_style(
+        'vanregen-admin-typography',
+        plugins_url('assets/admin-font.css', __FILE__),
+        array('vanregen-admin-font'),
+        filemtime($style_path)
+    );
+}
+add_action('admin_enqueue_scripts', 'vanregen_enqueue_admin_font');
+add_action('login_enqueue_scripts', 'vanregen_enqueue_admin_font');
+
 function vanregen_enqueue_admin_palette($hook_suffix) {
     $style_path = plugin_dir_path(__FILE__) . 'assets/admin.css';
     wp_enqueue_style(

@@ -31,6 +31,7 @@ npm.cmd run build
 
 The theme loads production assets from `assets/dist`.
 The frontend regression tests use Node's built-in TypeScript support (Node 22.18+ or 24).
+Poppins is loaded for the website, WordPress administration and login screens.
 
 For a WordPress-backed frontend development preview:
 
