@@ -1083,6 +1083,35 @@ function vanregen_sanitize_project_gallery($value) {
     return array_values(array_unique($urls));
 }
 
+function vanregen_project_gallery_urls($urls) {
+    $uploads = wp_upload_dir();
+    $base_url = rtrim($uploads['baseurl'], '/');
+    return array_map(function ($url) use ($base_url) {
+        if (!is_string($url)) {
+            return $url;
+        }
+        $parts = wp_parse_url($url);
+        if (!is_array($parts) || !isset($parts['host'], $parts['path'])
+            || strtolower($parts['host']) !== 'localhost'
+            || !preg_match('~(?:^|/)wp-content/uploads/(.+)$~', $parts['path'], $match)) {
+            return $url;
+        }
+        return $base_url . '/' . $match[1]
+            . (isset($parts['query']) ? '?' . $parts['query'] : '')
+            . (isset($parts['fragment']) ? '#' . $parts['fragment'] : '');
+    }, $urls);
+}
+
+function vanregen_rest_project_gallery_urls($response) {
+    $data = $response->get_data();
+    if (isset($data['meta']['vanregen_project_gallery']) && is_array($data['meta']['vanregen_project_gallery'])) {
+        $data['meta']['vanregen_project_gallery'] = vanregen_project_gallery_urls($data['meta']['vanregen_project_gallery']);
+        $response->set_data($data);
+    }
+    return $response;
+}
+add_filter('rest_prepare_projects', 'vanregen_rest_project_gallery_urls');
+
 function vanregen_sanitize_hero_gallery($value) {
     if (is_string($value)) {
         $value = json_decode($value, true);
@@ -2332,7 +2361,7 @@ add_action('add_meta_boxes_projects', 'vanregen_add_project_gallery_meta_box');
 function vanregen_render_project_gallery_meta_box($post) {
     wp_nonce_field('vanregen_save_project_gallery', 'vanregen_project_gallery_nonce');
     $photos = get_post_meta($post->ID, 'vanregen_project_gallery', true);
-    $photos = is_array($photos) ? $photos : array();
+    $photos = is_array($photos) ? vanregen_project_gallery_urls($photos) : array();
     $field_id = 'vanregen_project_gallery';
     echo '<p class="description">' . esc_html__('Add project-specific photos. The Featured Image is used as the project card cover; these photos appear in the project gallery.', 'vanregen-content') . '</p>';
     echo '<input type="hidden" id="' . esc_attr($field_id) . '" name="' . esc_attr($field_id) . '" value="' . esc_attr(wp_json_encode($photos)) . '">';
@@ -4205,7 +4234,7 @@ function vanregen_rest_serialize_post($post) {
     }
     $featured = vanregen_rest_media_data(get_post_thumbnail_id($post));
     $gallery = array_merge(
-        vanregen_sanitize_project_gallery(get_post_meta($post->ID, 'vanregen_project_gallery', true)),
+        vanregen_project_gallery_urls(vanregen_sanitize_project_gallery(get_post_meta($post->ID, 'vanregen_project_gallery', true))),
         vanregen_sanitize_project_gallery(get_post_meta($post->ID, 'vanregen_projects_gallery', true)),
         array_column(vanregen_sanitize_hero_gallery(get_post_meta($post->ID, 'vanregen_hero_gallery', true)), 'url')
     );

@@ -4520,15 +4520,18 @@ h3 { font-size: clamp(20px, 2vw, 28px); }
 .footer-brand { align-items: center; flex-direction: row !important; gap: 12px; }
 .footer-brand .brand-mark { width: 62px; height: 62px; }
 .footer-about > p { margin-top: 18px; color: #cfe1e0 !important; font: 400 14px/1.7 Inter, sans-serif; }
-.footer-socials { margin-top: 22px; display: flex; align-items: center; gap: 16px; color: #cfe1e0; }
+.footer-socials { margin-top: 22px; display: flex; flex-wrap: wrap; align-items: center; gap: 12px; color: #cfe1e0; }
 .footer-socials > a {
-  min-width: 28px;
-  min-height: 28px;
+  width: 40px;
+  height: 40px;
+  flex: 0 0 40px;
   display: inline-grid;
   place-items: center;
-  font-size: 12px;
+  font-size: 16px;
   font-weight: 700;
+  line-height: 1;
 }
+.footer-socials > a > svg { width: 20px; height: 20px; }
 .footer-socials a:hover { color: var(--accent); }
 .footer-column { gap: 9px; }
 .footer-column h2 {
@@ -8034,6 +8037,10 @@ main > section,
 }
 
 #vanregen-root .site-header .menu-logo-home {
+  width: max-content !important;
+  max-width: calc(100% - 64px);
+  min-width: 0;
+  flex: 0 1 auto;
   align-items: center;
   gap: 12px;
 }
@@ -8044,9 +8051,16 @@ main > section,
   flex-basis: 62px;
 }
 #vanregen-root .site-header .menu-logo-home .nav-brand-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
   color: var(--dark-teal, #073E48) !important;
   font: 800 18px/1 Inter, sans-serif;
   letter-spacing: .2px;
+}
+#vanregen-root .site-header .menu-logo-home .nav-menu-icon .brand-logo {
+  width: 100%;
+  height: 100%;
 }
 #vanregen-root .site-header .menu-logo-home .nav-brand-name small {
   color: #536b70 !important;

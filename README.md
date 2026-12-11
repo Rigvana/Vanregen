@@ -58,6 +58,7 @@ The development server reads the same route-specific configuration as the live W
 - Footer company/resources links follow managed navigation, including renamed labels and new-tab settings. Legal links appear only when their WordPress pages are published.
 - Add published projects under **Projects**.
 - Set a project featured image for its card and use **Project Photos** for its gallery.
+- Project gallery upload URLs saved with `localhost` are served using the current WordPress uploads URL, so migrated photos remain accessible on other devices.
 - Manage the separate Projects page gallery and section copy under **Pages > Projects**.
 - Configure page, service, project, and post SEO under their **SEO Settings** boxes.
 - Set global SEO defaults and Organization details under **Settings > Van Regen SEO**.
