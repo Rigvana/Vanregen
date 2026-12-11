@@ -51,6 +51,28 @@ export function resolvePageUrl(slug: string, pageUrls: Record<string, string> = 
   return siteUrl ? new URL(path.slice(1), `${siteUrl.replace(/\/+$/, '')}/`).href : path;
 }
 
+export function withoutHeaderContactLinks<T extends { url: string; children?: T[] }>(
+  items: T[],
+  homeUrl: string,
+  contactUrls: string[],
+): T[] {
+  const targets = [
+    ...contactUrls,
+    ...['contact/', 'contact-us/', 'contact-quote/', 'request-a-quote/', 'request-a-pickup/'].map((path) => new URL(path, homeUrl).href),
+  ].filter((url) => URL.canParse(url, homeUrl)).map((url) => new URL(url, homeUrl));
+  const isContact = (url: string) => {
+    if (!URL.canParse(url, homeUrl)) return false;
+    const candidate = new URL(url, homeUrl);
+    return targets.some((target) => candidate.origin === target.origin
+      && candidate.pathname.replace(/\/+$/, '') === target.pathname.replace(/\/+$/, '')
+      && (!target.search || candidate.search === target.search));
+  };
+  return items.filter((item) => !isContact(item.url)).map((item) => ({
+    ...item,
+    ...(item.children ? { children: withoutHeaderContactLinks(item.children, homeUrl, contactUrls) } : {}),
+  }));
+}
+
 export function deduplicateNavigation<T extends { title?: string; url?: string }>(
   items: T[],
   homeUrl: string,

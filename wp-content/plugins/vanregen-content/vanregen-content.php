@@ -876,7 +876,7 @@ function vanregen_page_copy_defaults() {
         'vanregen_projects_gallery_empty' => 'Gallery photos will appear here once they are added in WordPress.',
         'vanregen_contact_heading' => 'Tell us what you are working through.',
         'vanregen_contact_description' => 'Share a few details and the team can follow up about your request.',
-        'vanregen_contact_address' => 'Plant Gat No. 182, Baramati Road, Near Palkhi Mahamarg, Patas, Tal. Daund, Dist. Pune, Maharashtra - 412219',
+        'vanregen_contact_address' => 'Plant Gate No. 182, Baramati Road, Near Palkhi Mahamarg, Patas, Tal. Daund, Dist. Pune, Maharashtra - 412219',
         'vanregen_contact_emails' => "pooja.t@vanregen.in\nshiv.m@vanregen.in",
         'vanregen_contact_phones' => "+91 72763 99109\n+91 99755 39109",
         'vanregen_contact_privacy_note' => 'Your information is used to respond to this inquiry. Please do not include sensitive personal information.',
@@ -3786,7 +3786,7 @@ function vanregen_apply_final_content_kit() {
         'resources/guides' => array('Guides & Whitepapers', 'This resource is coming soon while final PDFs and review requirements are completed.'),
         'industries/education-institutions' => array('Learning continues, even when devices retire.', 'Schools, colleges and universities can arrange secure campus pickups, data destruction and asset value assessment. Technology inclusion is coming soon.'),
         'request-a-pickup' => array('Tell us what you need to retire.', 'Share a few details and we will reply with a plan and quote within 24 hours.'),
-        'contact' => array('Contact Van Regen.', 'Plant Gat No. 182, Baramati Road, Near Palkhi Mahamarg, Patas, Tal. Daund, Dist. Pune, Maharashtra – 412219.'),
+        'contact' => array('Contact Van Regen.', 'Plant Gate No. 182, Baramati Road, Near Palkhi Mahamarg, Patas, Tal. Daund, Dist. Pune, Maharashtra – 412219.'),
     );
     foreach ($pages as $path => $record) {
         $existing = get_page_by_path($path, OBJECT, 'page');
@@ -3830,7 +3830,7 @@ function vanregen_apply_final_content_kit() {
     $contact = get_page_by_path('contact', OBJECT, 'page');
     $pickup = get_page_by_path('request-a-pickup', OBJECT, 'page');
     foreach (array_filter(array($contact, $pickup)) as $contact_page) {
-        update_post_meta($contact_page->ID, 'vanregen_contact_address', 'Plant Gat No. 182, Baramati Road, Near Palkhi Mahamarg, Patas, Tal. Daund, Dist. Pune, Maharashtra – 412219');
+        update_post_meta($contact_page->ID, 'vanregen_contact_address', 'Plant Gate No. 182, Baramati Road, Near Palkhi Mahamarg, Patas, Tal. Daund, Dist. Pune, Maharashtra – 412219');
         update_post_meta($contact_page->ID, 'vanregen_contact_emails', "pooja.t@vanregen.in\nshiv.m@vanregen.in");
         update_post_meta($contact_page->ID, 'vanregen_contact_phones', "+91 72763 99109\n+91 99755 39109");
         update_post_meta($contact_page->ID, 'vanregen_contact_privacy_note', 'Your information is used to respond to this request. Please do not include sensitive personal information.');
@@ -4150,6 +4150,46 @@ function vanregen_retire_header_contact_navigation() {
     }
 }
 add_action('init', 'vanregen_retire_header_contact_navigation', 37);
+
+function vanregen_correct_contact_page_address() {
+    if (get_option('vanregen_contact_page_address_spelling_version') === '1') {
+        return;
+    }
+
+    $found = false;
+    $succeeded = true;
+    foreach (array('contact', 'request-a-pickup', 'contact-quote') as $path) {
+        $page = get_page_by_path($path, OBJECT, 'page');
+        if (!$page) {
+            continue;
+        }
+        $found = true;
+        $updates = array('ID' => $page->ID);
+        foreach (array('post_content', 'post_excerpt') as $field) {
+            $corrected = preg_replace('/\bPlant Gat\b/', 'Plant Gate', $page->$field);
+            if ($corrected !== $page->$field) {
+                $updates[$field] = $corrected;
+            }
+        }
+        if (count($updates) > 1
+            && !vanregen_content_write_succeeded(wp_update_post(wp_slash($updates), true), 'correct contact page address')) {
+            $succeeded = false;
+        }
+        $summary = (string) get_post_meta($page->ID, 'vanregen_page_summary', true);
+        $corrected_summary = preg_replace('/\bPlant Gat\b/', 'Plant Gate', $summary);
+        if ($corrected_summary !== $summary) {
+            update_post_meta($page->ID, 'vanregen_page_summary', wp_slash($corrected_summary));
+            if (get_post_meta($page->ID, 'vanregen_page_summary', true) !== $corrected_summary) {
+                error_log('Van Regen: unable to correct the contact page address summary.');
+                $succeeded = false;
+            }
+        }
+    }
+    if ($found && $succeeded) {
+        update_option('vanregen_contact_page_address_spelling_version', '1', false);
+    }
+}
+add_action('init', 'vanregen_correct_contact_page_address', 38);
 
 function vanregen_refresh_rewrite_rules() {
     $rewrite_version = '2026-12-10-service-routes-3';

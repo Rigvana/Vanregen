@@ -19,7 +19,10 @@
         <header>
             <a href="<?php echo esc_url(home_url('/')); ?>" rel="home"><?php bloginfo('name'); ?></a>
             <nav aria-label="<?php esc_attr_e('Main navigation', 'vanregen'); ?>">
-                <?php vanregen_render_fallback_navigation(vanregen_primary_navigation(vanregen_frontend_page_urls())); ?>
+                <?php
+                $page_urls = vanregen_frontend_page_urls();
+                vanregen_render_fallback_navigation(vanregen_header_navigation(vanregen_primary_navigation($page_urls), $page_urls));
+                ?>
             </nav>
         </header>
         <main>

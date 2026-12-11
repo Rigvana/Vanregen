@@ -835,6 +835,44 @@ function vanregen_primary_navigation($page_urls) {
     return $guideline_navigation;
 }
 
+function vanregen_header_navigation($items, $page_urls) {
+    $home = home_url('/');
+    $targets = array_filter(array(
+        $page_urls['contact'] ?? '',
+        $page_urls['contact-quote'] ?? '',
+        home_url('/contact/'),
+        home_url('/contact-us/'),
+        home_url('/contact-quote/'),
+        home_url('/request-a-quote/'),
+        home_url('/request-a-pickup/'),
+    ));
+    $filtered = array();
+    foreach ($items as $item) {
+        $url = $item['url'];
+        $host = wp_parse_url($url, PHP_URL_HOST);
+        $path = (string) wp_parse_url($url, PHP_URL_PATH);
+        if ($path === '' || $path[0] !== '/') {
+            $path = rtrim((string) wp_parse_url($home, PHP_URL_PATH), '/') . '/' . $path;
+        }
+        $is_contact = false;
+        foreach ($targets as $target) {
+            if (($host === null || $host === wp_parse_url($target, PHP_URL_HOST))
+                && rtrim($path, '/') === rtrim((string) wp_parse_url($target, PHP_URL_PATH), '/')
+                && (wp_parse_url($target, PHP_URL_QUERY) === null || wp_parse_url($url, PHP_URL_QUERY) === wp_parse_url($target, PHP_URL_QUERY))) {
+                $is_contact = true;
+                break;
+            }
+        }
+        if (!$is_contact) {
+            if (!empty($item['children'])) {
+                $item['children'] = vanregen_header_navigation($item['children'], $page_urls);
+            }
+            $filtered[] = $item;
+        }
+    }
+    return $filtered;
+}
+
 function vanregen_render_fallback_navigation($items) {
     if (!$items) {
         return;

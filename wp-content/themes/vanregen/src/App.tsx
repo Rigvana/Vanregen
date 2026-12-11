@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import defaultLogo from '../assets/images/van-regen-logo.webp';
-import { deduplicateNavigation, resolvePageUrl } from './navigation';
-import { configuredCopy, contactValues } from './content';
+import { deduplicateNavigation, resolvePageUrl, withoutHeaderContactLinks } from './navigation';
+import { configuredCopy, contactFormAddress, contactValues } from './content';
 import {
   ArrowRight,
   ArrowUpRight,
@@ -2190,7 +2190,7 @@ function App() {
       && link.search === homeLink.search
       && link.hash === homeLink.hash;
   };
-  const headerNavigationItems = navigationItems;
+  const headerNavigationItems = withoutHeaderContactLinks(navigationItems, homeLink.href, [pageUrl('contact'), pageUrl('contact-quote')]);
   const navigationPage = (item: NavigationItem, pageSlug: string) => (
     new URL(item.url, homeLink.href).pathname.replace(/\/+$/, '') === new URL(pageUrl(pageSlug), homeLink.href).pathname.replace(/\/+$/, '')
   );
@@ -2544,7 +2544,7 @@ function App() {
               <button className="button button-lime" type="submit" disabled={formState === 'sending'}>Submit Partnership Enquiry {formState === 'sending' && '...'}</button>
             </>}
           </form></section>}
-          {(slug === 'contact' || slug === 'contact-quote') && <section className="contact-section"><div className="contact-intro"><p className="eyebrow"><span /> {slug === 'contact-quote' ? 'REQUEST A PICKUP' : 'GET IN TOUCH'}</p><h2>{contactFormHeading}</h2><p>{contactFormDescription}</p><div className="contact-details"><address><MapPin size={18} /><span>{pageCopy('contact_address', 'Plant Gat No. 182, Baramati Road, Near Palkhi Mahamarg, Patas, Tal. Daund, Dist. Pune, Maharashtra - 412219')}</span></address>{contactEmails.map((email) => <a href={`mailto:${email}`} key={email}><Mail size={18} /><span>{email}</span></a>)}{contactPhones.map((phone) => <a href={`tel:${phone.replace(/[^\d+]/g, '')}`} key={phone}><Phone size={18} /><span>{phone}</span></a>)}</div><div className="contact-note"><ShieldCheck size={18} /><span>{pageCopy('contact_privacy_note', 'Your information is used to respond to this inquiry. Please do not include sensitive personal information.')}</span></div></div><form className="inquiry-form" onSubmit={submitInquiry}>
+          {(slug === 'contact' || slug === 'contact-quote') && <section className="contact-section"><div className="contact-intro"><p className="eyebrow"><span /> {slug === 'contact-quote' ? 'REQUEST A PICKUP' : 'GET IN TOUCH'}</p><h2>{contactFormHeading}</h2><p>{contactFormDescription}</p><div className="contact-details"><address><MapPin size={18} /><span>{contactFormAddress(pageCopy('contact_address', 'Plant Gate No. 182, Baramati Road, Near Palkhi Mahamarg, Patas, Tal. Daund, Dist. Pune, Maharashtra - 412219'))}</span></address>{contactEmails.map((email) => <a href={`mailto:${email}`} key={email}><Mail size={18} /><span>{email}</span></a>)}{contactPhones.map((phone) => <a href={`tel:${phone.replace(/[^\d+]/g, '')}`} key={phone}><Phone size={18} /><span>{phone}</span></a>)}</div><div className="contact-note"><ShieldCheck size={18} /><span>{pageCopy('contact_privacy_note', 'Your information is used to respond to this inquiry. Please do not include sensitive personal information.')}</span></div></div><form className="inquiry-form" onSubmit={submitInquiry}>
             {formState === 'sent' ? <div className="form-success" role="status"><Check size={22} /><div><strong>{formSuccessMessage}</strong><p>The team will follow up using the contact details you provided.</p></div></div> : <>
               <div className="form-row"><label>Your name<input required autoComplete="name" value={inquiry.name} onChange={(event) => updateInquiry('name', event.target.value)} /></label><label>Company<input required autoComplete="organization" value={inquiry.company} onChange={(event) => updateInquiry('company', event.target.value)} /></label></div>
               <div className="form-row"><label>Work email<input required type="email" autoComplete="email" value={inquiry.email} onChange={(event) => updateInquiry('email', event.target.value)} /></label><label>Phone<input required type="tel" autoComplete="tel" value={inquiry.phone} onChange={(event) => updateInquiry('phone', event.target.value)} /></label></div>

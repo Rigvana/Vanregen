@@ -299,6 +299,18 @@ $navigation = ob_get_clean();
 expect(strpos($navigation, 'Services &amp; recycling') !== false, 'navigation labels are escaped');
 expect(strpos($navigation, '<ul><li><a href="https://example.test/service/" target="_blank" rel="noopener noreferrer">E-waste</a></li></ul>') !== false, 'nested service links are crawlable');
 
+$header_items = array(
+    array('url' => '/contact-us/', 'title' => 'Contact'),
+    array('url' => '/request-a-pickup/', 'title' => 'Pickup'),
+    array('url' => '/about-us/', 'title' => 'About', 'children' => array(
+        array('url' => '/contact/', 'title' => 'Contact'),
+        array('url' => 'https://other.test/contact/', 'title' => 'External'),
+    )),
+);
+$filtered_header = vanregen_header_navigation($header_items, array('contact' => home_url('/contact/'), 'contact-quote' => home_url('/request-a-pickup/')));
+expect(count($filtered_header) === 1 && count($filtered_header[0]['children']) === 1 && $filtered_header[0]['children'][0]['title'] === 'External', 'fallback header removes contact routes without removing external links');
+expect(count($header_items) === 3 && count($header_items[2]['children']) === 2, 'filtering the header must not change the original navigation');
+
 $GLOBALS['default_robots'] = 'index';
 $GLOBALS['queried'] = $GLOBALS['posts'][1];
 $GLOBALS['search'] = true;

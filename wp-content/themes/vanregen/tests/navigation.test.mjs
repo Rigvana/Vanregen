@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { deduplicateNavigation, resolvePageUrl } from '../src/navigation.ts';
+import { deduplicateNavigation, resolvePageUrl, withoutHeaderContactLinks } from '../src/navigation.ts';
 
 test('legacy service links resolve to canonical service routes', () => {
   for (const [slug, path] of [
@@ -44,4 +44,23 @@ test('navigation handles relative duplicates without conflating case-sensitive r
     deduplicateNavigation(items, 'https://example.test/', 'https://example.test/industries/education-institutions/').map((item) => item.title),
     ['Services', 'Uppercase resource', 'Lowercase resource', 'External education'],
   );
+});
+
+test('header hides contact and pickup routes including nested and legacy links without mutating footer data', () => {
+  const base = 'https://example.test/VanRegen/';
+  const items = [
+    { title: 'Contact us', url: `${base}contact-us/` },
+    { title: 'Pickup', url: `${base}request-a-pickup/?source=nav` },
+    { title: 'About', url: `${base}about-us/`, children: [
+      { title: 'Contact', url: `${base}contact/` },
+      { title: 'External', url: 'https://other.test/contact/' },
+    ] },
+  ];
+  const result = withoutHeaderContactLinks(items, base, [`${base}contact/`, `${base}request-a-pickup/`]);
+  assert.deepEqual(result.map((item) => item.title), ['About']);
+  assert.deepEqual(result[0].children.map((item) => item.title), ['External']);
+  assert.equal(items.length, 3);
+  assert.equal(items[2].children.length, 2);
+  const plain = [{ url: `${base}?page_id=12` }, { url: `${base}?page_id=34` }];
+  assert.deepEqual(withoutHeaderContactLinks(plain, base, [`${base}?page_id=12`]), [plain[1]]);
 });
